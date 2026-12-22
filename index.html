@@ -672,7 +672,7 @@ addEventListener('pointerup',e=>{if(!ptr||e.pointerId!==ptr.id)return;const p=pt
   if(!(capt()||learn))return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y,ad=Math.max(Math.abs(dx),Math.abs(dy));
   if(ad>40){const sig='s:'+(Math.abs(dy)>Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right'));if(Math.abs(dy)>Math.abs(dx)||!(!S.playing&&e.target===cv))signal(sig,p.t)}
-  else if(ad<12&&e.timeStamp-p.t<400&&(testing||learn||binds['c:tap']))signal(p.type==='mouse'?'m:sinistro':'c:tap',p.t);
+  else if(ad<12&&e.timeStamp-p.t<400){const sg=p.type==='mouse'?'m:sinistro':'c:tap';if(testing||learn||binds[sg])signal(sg,p.t)}
 },true);
 addEventListener('contextmenu',e=>{if(capt())e.preventDefault()});
 // tasti multimediali (anelli in modalità musica): arrivano tramite Media Session, serve un audio in riproduzione (muto)
