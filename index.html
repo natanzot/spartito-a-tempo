@@ -23,6 +23,7 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 #stage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 16px}
 #sinfo{grid-column:1/-1;display:flex;gap:12px;align-items:center;font-weight:800;color:var(--mute);font-size:15px;min-height:22px}
 #sbpm{margin-left:auto}
+#sinfo2{grid-column:1/-1;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px}
 .sb{flex-direction:column;justify-content:center;gap:0;padding:4px;min-height:64px;font-size:24px;line-height:1.1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .sb small{font-size:12px;font-weight:600;color:var(--mute)}
 #play2{background:var(--red);border-color:var(--red);color:#fff}#play2 small{color:#fff}
@@ -30,8 +31,14 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 #mic2.on{background:var(--blue);border-color:var(--blue);color:#fff}#mic2.on small{color:#fff}
 .wide{grid-column:span 2}
 #back{display:none}
+#picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
+#picker[hidden]{display:none}
+#phead{display:flex;align-items:center;justify-content:space-between;font-size:20px;padding-bottom:8px}
+#plist{overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;align-content:start}
+#plist button{min-height:72px;font-size:24px;font-weight:800;justify-content:flex-start;text-align:start}
+#plist button.hl{background:var(--red);border-color:var(--red);color:#fff}
 body.stage{overflow:hidden;height:100dvh}
-body.stage header,body.stage main>*:not(#rollwrap){display:none}
+body.stage header,body.stage main>*:not(#rollwrap):not(#picker){display:none}
 body.stage main{padding:0;max-width:none}
 body.stage #rollwrap{position:fixed;inset:0;margin:0;border:0;display:grid;grid-template-columns:minmax(0,1fr) min(30vw,230px);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.stage canvas{height:100dvh}
@@ -69,7 +76,7 @@ label.chk input{width:22px;height:22px;accent-color:var(--red)}
 input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
 #tracks{display:grid;gap:6px;margin-top:8px}
 .trk{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--panel)}
-.trk b{flex:1 1 160px}
+.trk b{flex:1 1 160px;cursor:pointer}.trk.cur{outline:2px solid var(--red)}.trk button{min-height:40px;padding:0 12px}
 .demo{font-size:13px;color:var(--mute);margin-top:6px}
 @media(prefers-reduced-motion:reduce){#meter i{transition:none}}
 </style>
@@ -80,6 +87,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
 <div id="rollwrap"><canvas id="roll"></canvas>
 <div id="stage">
   <div id="sinfo"><span id="beatdot"></span><span id="pos">Battuta 1</span><span id="sbpm"></span></div>
+  <div id="sinfo2"></div>
   <button id="play2" class="sb" aria-label="Suona o pausa">▶<small>Suona</small></button>
   <button id="mic2" class="sb" aria-label="Microfono">🎤<small>Segui</small></button>
   <button id="tap2" class="sb wide">Batti<small id="tapinfo2">attacco / riallinea</small></button>
@@ -87,15 +95,17 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="barp2" class="sb" aria-label="Avanti di una battuta">+1<small>battuta</small></button>
   <button id="early2" class="sb" aria-label="App avanti, spostala indietro">◀<small>è avanti</small></button>
   <button id="late2" class="sb" aria-label="App indietro, spostala avanti">▶<small>è indietro</small></button>
-  <button id="setup" class="sb" aria-label="Impostazioni">⚙<small>Brano</small></button>
-  <button id="full" class="sb" aria-label="Schermo intero">⛶<small>Pieno</small></button>
+  <button id="pick2" class="sb" aria-label="Elenco brani">☰<small>Brani</small></button>
+  <button id="setup" class="sb" aria-label="Impostazioni">⚙<small>Opzioni</small></button>
 </div></div>
+<div id="picker" hidden><div id="phead"><b>Scegli il brano</b><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
 <div id="back"><button id="tostage">🎺 Torna allo spartito</button></div>
 
 <div class="bar">
   <button id="play">▶ Suona</button>
   <button id="rew">⏮ Inizio</button>
-  <label class="file">📂 Carica brano<input type="file" id="file" accept=".mid,.midi,.mscz,.mscx,audio/midi,audio/x-midi"></label>
+  <button id="full">⛶ Schermo intero</button>
+  <label class="file">📂 Aggiungi brani<input type="file" id="file" multiple accept=".mid,.midi,.mscz,.mscx,audio/midi,audio/x-midi"></label>
 </div>
 
 <div class="big">
@@ -127,13 +137,16 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   </div>
 </div>
 
+<h2>I tuoi brani</h2>
+<div id="setlist" style="display:grid;gap:6px"></div>
+<p class="hint">I brani restano salvati sul telefono, in ordine alfabetico. Durante il concerto l'elenco si apre da solo a fine brano, oppure con ☰ o con la doppia pressione dell'anello.</p>
+
 <h2>Telecomando Bluetooth (anello o pedale)</h2>
 <div class="card">
-  <p>Collega il telecomando al telefono via Bluetooth. Funziona con quelli che mandano tasti (frecce, pagina su/giù, spazio) o la rotella del mouse.</p>
-  <div class="bar" style="margin-top:4px"><b style="min-width:5.5em">Tasto 1</b> <span>Batti: attacco da fermo, riallinea mentre suoni</span> <button id="learn1">Associa</button></div>
-  <div class="bar"><b style="min-width:5.5em">Tasto 2</b> <select id="key2"><option value="next">+1 battuta</option><option value="prev">−1 battuta</option><option value="late">App indietro (¼ di colpo)</option><option value="early">App avanti (¼ di colpo)</option><option value="play">Suona / pausa</option></select> <button id="learn2">Associa</button></div>
-  <p id="keyinfo" class="hint" style="font-weight:800">Premi un tasto del telecomando: qui vedi cosa arriva. Se non arriva niente, il telecomando manda segnali che il browser non passa alla pagina.</p>
-  <p class="hint">Associa: premi il pulsante e poi il tasto del telecomando che vuoi usare. <button id="resetkeys" style="min-height:36px;font-size:14px">Ripristina</button></p>
+  <p>Collega il telecomando al telefono via Bluetooth. Ogni gesto (pressione, doppia pressione, a destra o a sinistra) si può associare a un comando. Tenere premuto mette in pausa.</p>
+  <div id="keys" style="display:grid;gap:6px"></div>
+  <p id="keyinfo" class="hint" style="font-weight:800">Fai un gesto col telecomando: qui vedi cosa arriva. Se non arriva niente, il telecomando manda segnali che il browser non passa alla pagina.</p>
+  <p class="hint">Associa: premi il pulsante e poi fai sul telecomando il gesto che vuoi. <button id="resetkeys" style="min-height:36px;font-size:14px">Ripristina</button></p>
 </div>
 
 <h2>Opzioni</h2>
@@ -311,10 +324,11 @@ function parseMidi(buf){
 }
 
 function load(song,label){
-  stop();Object.assign(S,song);S.beat=0;S.factor=1;
+  stop();S.marks={};S.barl={};S.bars=null;Object.assign(S,song);S.beat=0;S.factor=1;
   if(!S.bars){const bl=barLen(),bs=[];for(let x=0;x<S.len;x+=bl)bs.push(x);S.bars=bs}
   barSet=new Set(S.bars.map(x=>Math.round(x*1e4)));
-  const pref=S.tracks.findIndex(t=>/trombone\s*2/i.test(t.name)&&t.play);
+  let want='';try{want=localStorage.getItem('part')||''}catch(e){}
+  let pref=want?S.tracks.findIndex(t=>t.name===want):-1;if(pref<0)pref=S.tracks.findIndex(t=>/trombone\s*2/i.test(t.name)&&t.play);
   S.show=pref>=0?pref:Math.max(0,S.tracks.findIndex(t=>t.ch!==9));
   $('song').textContent=label||song.title;
   $('to').value=S.bars.length;$('from').value=1;
@@ -331,7 +345,7 @@ function renderTracks(){
   const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   $('tracks').innerHTML=S.tracks.length<2?'':'<p class="hint">Parti: scegli quale vedere e quali suonare. Togli la spunta “Suona” alla tua parte per suonarla tu sopra la base.</p>'+S.tracks.map((t,i)=>`<div class="trk"><b>${esc(t.name)}${t.ch===9?' (batteria)':''}</b><label class="chk"><input type="radio" name="show" value="${i}" ${i===S.show?'checked':''}> Vedi</label><label class="chk"><input type="checkbox" data-i="${i}" ${t.play?'checked':''}> Suona</label></div>`).join('');
 }
-$('tracks').addEventListener('change',e=>{const t=e.target;if(t.name==='show'){S.show=+t.value;draw()}else if(t.dataset.i)S.tracks[+t.dataset.i].play=t.checked});
+$('tracks').addEventListener('change',e=>{const t=e.target;if(t.name==='show'){S.show=+t.value;try{localStorage.setItem('part',S.tracks[S.show].name)}catch(e){}draw()}else if(t.dataset.i)S.tracks[+t.dataset.i].play=t.checked});
 
 // ---------- audio ----------
 function audio(){
@@ -415,7 +429,7 @@ function tick(){
     if(looping&&sched>=lb){ // salta all'inizio del giro
       const t=timeAt(lb);anchorT=t;anchorB=la;sched=la;
       if(upto<=lb)break;continue}
-    if(!looping&&sched>=S.len+1){setTimeout(()=>{if(S.playing&&beatAt(heardNow())>=S.len+1){pause();S.beat=0;draw()}},300)}
+    if(!looping&&sched>=S.len+1){setTimeout(()=>{if(S.playing&&beatAt(heardNow())>=S.len+1){pause();S.beat=0;draw();if(SL.items.length)openPicker()}},300)}
     break;
   }
 }
@@ -426,6 +440,9 @@ $('full').onclick=async()=>{try{if(document.fullscreenElement){await document.ex
 let setupMode=false;const landQ=matchMedia('(orientation: landscape) and (max-height: 700px)');
 function applyStage(){const st=(landQ.matches||!!document.fullscreenElement)&&!setupMode;document.body.classList.toggle('stage',st);document.body.classList.toggle('setup',setupMode);requestAnimationFrame(draw)}
 landQ.addEventListener('change',applyStage);document.addEventListener('fullscreenchange',applyStage);
+$('pick2').onclick=()=>openPicker();
+$('stage').addEventListener('pointerdown',()=>{if(document.body.classList.contains('stage')&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})},true);$('pclose').onclick=closePicker;
+$('plist').addEventListener('click',e=>{const i=e.target.closest('[data-pick]')?.dataset.pick;if(i!=null)choosePick(+i)});
 $('setup').onclick=()=>{setupMode=true;applyStage();scrollTo(0,0)};
 $('tostage').onclick=()=>{setupMode=false;applyStage()};
 $('mic2').onclick=()=>$('micbtn').click();
@@ -527,31 +544,57 @@ function analyse(frames){
 function stopMic(){if(!mic)return;clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
 $('micbtn').onclick=()=>mic?stopMic():startMic();
 
-// telecomando Bluetooth (anello o pedale): tasti, frecce, pagina, rotella del mouse
-const DEF={};for(const k of['PageDown','ArrowRight','ArrowDown',' ','Enter','MediaTrackNext','MediaPlayPause','AudioVolumeDown'])DEF['k:'+k]=1;
-for(const k of['PageUp','ArrowLeft','ArrowUp','Backspace','MediaTrackPrevious','AudioVolumeUp'])DEF['k:'+k]=2;
-DEF['w:down']=1;DEF['w:up']=2;DEF['w:right']=1;DEF['w:left']=2;
-let binds={...DEF},learn=0,lastWheel=0;
-try{const v=JSON.parse(localStorage.getItem('binds')||'null');if(v)binds=v;const k2=localStorage.getItem('key2');if(k2)$('key2').value=k2}catch(e){}
-const saveB=()=>{try{localStorage.setItem('binds',JSON.stringify(binds))}catch(e){}};
-$('key2').onchange=()=>{try{localStorage.setItem('key2',$('key2').value)}catch(e){}};
-const nice=sig=>{const[t,v]=[sig[0],sig.slice(2)];return t==='w'?'rotella '+({down:'giù',up:'su',left:'sinistra',right:'destra'}[v]):v===' '?'Spazio':v};
-function signal(sig,ts,ev){
-  const info=$('keyinfo');
-  if(learn){for(const k in binds)if(binds[k]===learn)delete binds[k];binds[sig]=learn;saveB();info.textContent=`Tasto ${learn} = ${nice(sig)}. Fatto.`;learn=0;ev?.preventDefault();return}
-  const which=binds[sig];
-  info.textContent='Ultimo segnale: '+nice(sig)+(which===1?' → Batti':which===2?' → '+$('key2').selectedOptions[0].text:' (non usato)');
-  if(!which)return;
-  ev?.preventDefault();document.activeElement?.blur?.();audio();
-  if(which===1){tapAt(heardNow(ts));const b=$('beatdot');b.className='on';setTimeout(()=>b.className='',90);return}
-  const a=$('key2').value;
-  if(a==='play')S.playing?pause():play();else if(a==='next')shiftBeats(barLen());else if(a==='prev')shiftBeats(-barLen());else if(a==='late')shiftBeats(.25);else if(a==='early')shiftBeats(-.25);
+// telecomando Bluetooth (anello o pedale): ogni gesto arriva come un tasto o un giro di rotella
+const ACT={go:'Avvia (da fermo) · +1 battuta (mentre suona)',prev:'−1 battuta',fast:'Più veloce (tenendo premuto)',slow:'Più lento (tenendo premuto)',pick:'Elenco brani · apri il brano scelto',tap:'Batti / riallinea',play:'Suona / pausa'};
+const DEF={'k:ArrowDown':'go','k:PageDown':'go','w:down':'go','k: ':'go','k:Enter':'go',
+ 'k:ArrowUp':'prev','k:PageUp':'prev','w:up':'prev',
+ 'k:ArrowDown#hold':'fast','k:PageDown#hold':'fast','w:down#hold':'fast','k: #hold':'fast',
+ 'k:ArrowUp#hold':'slow','k:PageUp#hold':'slow','w:up#hold':'slow',
+ 'k:ArrowRight':'pick','k:ArrowLeft':'pick','w:right':'pick','w:left':'pick','k:MediaTrackNext':'pick','k:MediaTrackPrevious':'pick','k:MediaPlayPause':'play'};
+let binds={...DEF},learn=null,lastWheel=0,wheelStart=0,last=null;
+try{const v=JSON.parse(localStorage.getItem('binds3')||'null');if(v)binds=v}catch(e){}
+const saveB=()=>{try{localStorage.setItem('binds3',JSON.stringify(binds))}catch(e){}};
+const nice=sig=>{if(sig.endsWith('#hold'))return nice(sig.slice(0,-5))+' tenuto';const t=sig[0],v=sig.slice(2);return t==='w'?'rotella '+({down:'giù',up:'su',left:'sinistra',right:'destra'}[v]):({' ':'Spazio',ArrowDown:'freccia giù',ArrowUp:'freccia su',ArrowLeft:'freccia sinistra',ArrowRight:'freccia destra',PageDown:'pagina giù',PageUp:'pagina su'}[v]||v)};
+function renderKeys(){$('keys').innerHTML=Object.entries(ACT).map(([k,l])=>{const sg=Object.keys(binds).filter(x=>binds[x]===k).map(nice).join(', ')||'nessuno';return `<div class="trk"><b>${l}</b><span class="hint">${sg}</span><button data-learn="${k}">Associa</button></div>`}).join('')}
+$('keys').addEventListener('click',e=>{const k=e.target.dataset.learn;if(!k)return;learn=k;$('keyinfo').textContent=`Premi adesso sul telecomando il gesto per: ${ACT[k]}`});
+function doAct(a,ts){
+  audio();
+  if(pk!=null){ // elenco aperto: pressione = scorri, doppia = apri
+    if(a==='go'||a==='fast')movePick(1);else if(a==='prev'||a==='slow')movePick(-1);else if(a==='pick')choosePick();return}
+  if(a==='go'){if(S.playing)shiftBeats(barLen());else{S.beat=$('loop').checked?loopRange()[0]:S.bars[barIndex(Math.max(0,S.beat))];play({at:heardNow(ts)});last&&(last.started=true)}}
+  else if(a==='prev')shiftBeats(-barLen());
+  else if(a==='fast')setFactor(S.factor*1.02);
+  else if(a==='slow')setFactor(S.factor/1.02);
+  else if(a==='pick')openPicker();
+  else if(a==='tap')tapAt(heardNow(ts));
+  else if(a==='play')S.playing?pause():play();
+  const b=$('beatdot');b.className='on';setTimeout(()=>b.className='',90);
+}
+const UNDO={go:l=>{if(pk!=null)return movePick(-1);if(l.started){pause();S.beat=S.bars[barIndex(Math.max(0,S.beat))];draw()}else if(S.playing)shiftBeats(-barLen())},prev:l=>{if(pk!=null)return movePick(1);shiftBeats(barLen())}};
+let pend=null,holdT=0;
+function signal(sig,ts,ev,rep){
+  const now=performance.now();
+  if(learn){ev?.preventDefault();
+    if(rep){if(pend&&pend.sig===sig&&now-pend.t<2000&&!pend.moved){delete binds[sig];binds[sig+'#hold']=learn;pend.moved=true;saveB();renderKeys();$('keyinfo').textContent=`${ACT[learn]} = ${nice(sig+'#hold')}. Fatto.`;learn=null}return}
+    binds[sig]=learn;pend={sig,t:now};saveB();renderKeys();$('keyinfo').textContent=`${ACT[learn]} = ${nice(sig)}. Fatto.`;
+    if(!/fast|slow/.test(learn))learn=null; // per velocità aspetta un attimo: se tieni premuto diventa "tenuto"
+    else setTimeout(()=>{learn=null},1600);
+    return}
+  if(rep){
+    const a=binds[sig+'#hold'];if(!a&&!binds[sig])return;ev?.preventDefault();if(!a)return;
+    if(last&&last.sig===sig&&!last.held&&now-last.t<1500){last.held=true;UNDO[last.a]?.(last)}
+    if(now-holdT>220){holdT=now;doAct(a,ts)}
+    return}
+  const a=binds[sig];
+  $('keyinfo').textContent='Ultimo segnale: '+nice(sig)+(a?' → '+ACT[a]:' (non usato)');
+  if(!a)return;
+  ev?.preventDefault();document.activeElement?.blur?.();
+  last={sig,a,t:now};doAct(a,ts);
 }
 addEventListener('keydown',e=>{
   if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&!/checkbox|range|radio/.test(e.target.type))return;
   if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key))return;
-  if(e.repeat){if(binds['k:'+e.key])e.preventDefault();return}
-  signal('k:'+e.key,e.timeStamp||performance.now(),e);
+  signal('k:'+e.key,e.timeStamp||performance.now(),e,e.repeat);
 });
 addEventListener('wheel',e=>{
   const dx=Math.abs(e.deltaX)>Math.abs(e.deltaY),d=dx?e.deltaX:e.deltaY;if(!d)return;
@@ -559,12 +602,13 @@ addEventListener('wheel',e=>{
   if(!learn&&!binds[sig])return;
   if(!learn&&!document.body.classList.contains('stage')&&!S.playing)return; // fuori dal palco e da fermo la rotella scorre la pagina
   e.preventDefault();
-  const now=performance.now();if(now-lastWheel<250){lastWheel=now;return}lastWheel=now; // una raffica di rotella = un tocco
+  const now=performance.now();
+  if(now-lastWheel<250){lastWheel=now;if(now-wheelStart>500)signal(sig,e.timeStamp||now,null,true);return} // raffica lunga = tenuto
+  lastWheel=now;wheelStart=now; // una raffica di rotella = un gesto
   signal(sig,e.timeStamp||now);
 },{passive:false});
-$('learn1').onclick=()=>{learn=1;$('keyinfo').textContent='Premi adesso il tasto 1 del telecomando…'};
-$('learn2').onclick=()=>{learn=2;$('keyinfo').textContent='Premi adesso il tasto 2 del telecomando…'};
-$('resetkeys').onclick=()=>{binds={...DEF};saveB();$('keyinfo').textContent='Tasti riportati come all\'inizio.'};
+renderKeys();
+$('resetkeys').onclick=()=>{binds={...DEF};saveB();renderKeys();$('keyinfo').textContent='Tasti riportati come all\'inizio.'};
 
 
 // ---------- disegno ----------
@@ -788,17 +832,63 @@ cv.addEventListener('pointerup',()=>{if(drag){S.beat=Math.round(S.beat*2)/2;drag
 for(const id of['slide','loop','from','to','names','view','zoom','rows'])$(id).addEventListener('input',draw);
 
 // ---------- file ----------
+// ---------- scaletta: brani salvati sul telefono (IndexedDB), in ordine ----------
+const SL={items:[],cur:-1};let db=null;
+const idb=()=>new Promise(r=>{try{const q=indexedDB.open('spartito',1);q.onupgradeneeded=()=>q.result.createObjectStore('songs',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+const strip=(k,v)=>k&&k[0]==='_'?undefined:v;
+function putSong(it){try{db?.transaction('songs','readwrite').objectStore('songs').put({id:it.id,name:it.name,json:it.json})}catch(e){}}
+function delSong(id){try{db?.transaction('songs','readwrite').objectStore('songs').delete(id)}catch(e){}}
+function saveOrder(){}
+function sortSL(){const c=SL.items[SL.cur];SL.items.sort((a,b)=>a.name.localeCompare(b.name,'it',{sensitivity:'base'}));SL.cur=c?SL.items.indexOf(c):-1}
+async function initSL(){
+  db=await idb();if(!db){renderSL();return}
+  const all=await new Promise(r=>{try{const q=db.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])}catch(e){r([])}});
+  const by=new Map(all.map(x=>[x.id,x]));
+  SL.items=all.map(x=>({id:x.id,name:x.name,json:x.json}));sortSL();
+  renderSL();if(SL.items.length)openPicker();
+}
+function openSong(i){
+  const it=SL.items[i];if(!it)return;
+  if(!it.song)it.song=JSON.parse(it.json);
+  SL.cur=i;load(it.song,it.name);renderSL();
+  $("sinfo2").textContent=it.name;
+}
+// elenco brani a tutto schermo: si apre a fine brano o con la doppia pressione
+let pk=null; // indice evidenziato quando l'elenco è aperto
+function openPicker(){if(!SL.items.length)return;if(S.playing)pause();pk=Math.max(0,SL.cur);$('picker').hidden=false;renderPicker()}
+function closePicker(){pk=null;$('picker').hidden=true}
+function renderPicker(){
+  const esc=x=>x.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  $('plist').innerHTML=SL.items.map((it,i)=>`<button data-pick="${i}" class="${i===pk?'hl':''}">${esc(it.name)}</button>`).join('');
+  $('plist').children[pk]?.scrollIntoView({block:'nearest'});
+}
+function movePick(d){if(pk==null)return;pk=Math.max(0,Math.min(SL.items.length-1,pk+d));renderPicker()}
+function choosePick(i){i=i??pk;closePicker();openSong(i)}
+function renderSL(){
+  const esc=x=>x.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  $('setlist').innerHTML=SL.items.length?SL.items.map((it,i)=>`<div class="trk${i===SL.cur?' cur':''}"><b data-open="${i}">${esc(it.name)}</b><button data-del="${i}" aria-label="Togli">✕</button></div>`).join(''):'<p class="hint">Nessun brano salvato. Aggiungi i file MuseScore o MIDI: restano sul telefono e si aprono anche senza rete.</p>';
+}
+$('setlist').addEventListener('click',e=>{const d=e.target.dataset;let i;
+  if(d.open!=null)openSong(+d.open);
+  else if(d.up!=null&&(i=+d.up)>0){[SL.items[i-1],SL.items[i]]=[SL.items[i],SL.items[i-1]];if(SL.cur===i)SL.cur--;else if(SL.cur===i-1)SL.cur++;saveOrder();renderSL()}
+  else if(d.down!=null&&(i=+d.down)<SL.items.length-1){[SL.items[i+1],SL.items[i]]=[SL.items[i],SL.items[i+1]];if(SL.cur===i)SL.cur++;else if(SL.cur===i+1)SL.cur--;saveOrder();renderSL()}
+  else if(d.del!=null){i=+d.del;delSong(SL.items[i].id);SL.items.splice(i,1);if(SL.cur===i)SL.cur=-1;else if(SL.cur>i)SL.cur--;saveOrder();renderSL()}
+});
 $('file').addEventListener('change',async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{const buf=await f.arrayBuffer(),ext=f.name.split('.').pop().toLowerCase();
-    const s=ext==='mscz'?parseMscx(await unzipMain(buf)):ext==='mscx'?parseMscx(new TextDecoder().decode(buf)):parseMidi(buf);
-    load(s,f.name.replace(/\.(midi?|mscz|mscx)$/i,''))}
-  catch(err){$('song').textContent='Errore: '+err.message}
+  const files=[...e.target.files];let first=-1,lastId=null;
+  for(const f of files){
+    try{const buf=await f.arrayBuffer(),ext=f.name.split('.').pop().toLowerCase();
+      const song=ext==='mscz'?parseMscx(await unzipMain(buf)):ext==='mscx'?parseMscx(new TextDecoder().decode(buf)):parseMidi(buf);
+      const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:f.name.replace(/\.(midi?|mscz|mscx)$/i,''),song};
+      it.json=JSON.stringify(song,strip);SL.items.push(it);putSong(it);first=1;lastId=it.id}
+    catch(err){$('song').textContent='Errore in '+f.name+': '+err.message}
+  }
+  sortSL();renderSL();if(first>=0)openSong(SL.items.findIndex(x=>x.id===lastId));
   e.target.value='';
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-load(preset());applyStage();
+load(preset());applyStage();initSL();
 }
 </script>
 <script>if(location.protocol==='https:'&&'serviceWorker' in navigator&&!location.hostname.endsWith('claude.ai'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
