@@ -110,8 +110,8 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="tap2" class="sb wide">Batti<small id="tapinfo2">attacco / riallinea</small></button>
   <button id="barm2" class="sb" aria-label="Indietro di una battuta">−1<small>battuta</small></button>
   <button id="barp2" class="sb" aria-label="Avanti di una battuta">+1<small>battuta</small></button>
-  <button id="early2" class="sb" aria-label="App avanti, spostala indietro">◀<small>è avanti</small></button>
-  <button id="late2" class="sb" aria-label="App indietro, spostala avanti">▶<small>è indietro</small></button>
+  <button id="slow2" class="sb" aria-label="Più lento">−<small>più lento</small></button>
+  <button id="fast2" class="sb" aria-label="Più veloce">+<small>più veloce</small></button>
   <button id="pick2" class="sb" aria-label="Elenco brani">☰<small>Brani</small></button>
   <button id="setup" class="sb" aria-label="Impostazioni">⚙<small>Opzioni</small></button>
 </div></div>
@@ -553,7 +553,7 @@ async function doInstall(){if(instEv){instEv.prompt();await instEv.userChoice;in
 function alertInst(){$('qinst').querySelector('small').textContent='Menu ⋮ di Chrome → «Installa app» o «Aggiungi a schermata Home»'}
 $('qinst').onclick=doInstall;$('qfull').onclick=()=>$('full').click();$('pinst').onclick=doInstall;
 $('mic2').onclick=()=>$('micbtn').click();
-for(const[a,b]of[['barm2','barm'],['barp2','barp'],['early2','early'],['late2','late']])$(a).onclick=()=>$(b).click();
+for(const[a,b]of[['barm2','barm'],['barp2','barp'],['slow2','slower'],['fast2','faster']])$(a).onclick=()=>$(b).click();
 $('tap2').addEventListener('pointerdown',e=>{e.preventDefault();audio();tapAt(heardNow(e.timeStamp||performance.now()));const b=$('beatdot');b.className='on';setTimeout(()=>b.className='',90)});
 document.addEventListener('fullscreenchange',()=>setTimeout(draw,100));
 $('rew').onclick=()=>{const p=S.playing;pause();S.beat=$('loop').checked?loopRange()[0]:0;draw();if(p)play()};
