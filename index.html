@@ -29,7 +29,7 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 .sb small{font-size:12px;font-weight:600;color:var(--mute)}
 #play2{background:var(--red);border-color:var(--red);color:#fff}#play2 small{color:#fff}
 #tap2{background:var(--brass);border-color:var(--brass);color:#111;font-size:22px}#tap2 small{color:#111}
-#mic2.on{background:var(--blue);border-color:var(--blue);color:#fff}#mic2.on small{color:#fff}
+#mic2.err{background:#fde8e7;border-color:var(--red)}#mic2.on{background:var(--blue);border-color:var(--blue);color:#fff}#mic2.on small{color:#fff}
 .wide{grid-column:span 2}
 #back{display:none}
 #pinbox{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center}#pinbox[hidden]{display:none}#pinin{font-size:32px;width:7em;text-align:center;letter-spacing:.2em;padding:8px}#pinbox button{font-size:20px;padding:10px 22px;margin:6px}
@@ -607,8 +607,9 @@ $('early').onclick=()=>shiftBeats(-.25);$('late').onclick=()=>shiftBeats(.25);
 // microfono: rileva gli attacchi (flusso spettrale) e cerca il battito con un pettine
 // vicino al tempo dello spartito (±15%), così non può saltare al doppio o alla metà
 let mic=null;
+let micBusy=false;const micLbl=t=>{$('mic2').querySelector('small').textContent=t};
 async function startMic(){
-  audio();
+  if(mic||micBusy)return;micBusy=true;audio();
   if(!navigator.mediaDevices?.getUserMedia){$('micmsg').textContent='Questo browser non dà accesso al microfono. Apri l\'app da natanzot.github.io in Chrome.';return}
   try{
     const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -624,8 +625,9 @@ async function startMic(){
     },10);
     const ana=setInterval(()=>analyse(frames),300);
     mic={st,iv,ana};$('micbtn').classList.add('on');$('mic2').classList.add('on');$('micbtn').textContent='🎤 In ascolto… (tocca per fermare)';
-    $('micmsg').textContent='Ascolto la banda…';
-  }catch(err){$('micmsg').textContent='Microfono non disponibile qui ('+(err.name||'errore')+'). Dentro Claude è bloccato: apri l\'app da natanzot.github.io/spartito-a-tempo.'}
+    $('micmsg').textContent='Ascolto la banda…';micLbl('Segue: sì');$('mic2').classList.remove('err');
+  }catch(err){micLbl('mic non va');$('mic2').classList.add('err');$('micmsg').textContent='Microfono non disponibile qui ('+(err.name||'errore')+'). Dentro Claude è bloccato: apri l\'app da natanzot.github.io/spartito-a-tempo.'}
+  finally{micBusy=false}
 }
 function analyse(frames){
   if(frames.length<300)return;
@@ -649,7 +651,12 @@ function analyse(frames){
   if(Math.abs(err)<.2)shiftBeats(-err*.25);
 }
 function stopMic(){if(!mic)return;clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
-$('micbtn').onclick=()=>mic?stopMic():startMic();
+// «Segui» è acceso di default: parte al primo tocco o tasto (il browser vuole un gesto); si spegne a mano e l'app se lo ricorda
+const micPref=()=>localStorage.getItem('micpref')!=='0';
+$('micbtn').onclick=()=>{if(mic){stopMic();localStorage.setItem('micpref','0');micLbl('Segui: no')}else{localStorage.setItem('micpref','1');startMic()}};
+const micAuto=()=>{if(micPref()&&!mic)startMic()};
+addEventListener('pointerdown',micAuto,true);addEventListener('keydown',micAuto,true);
+micLbl(micPref()?'Segui: tocca':'Segui: no');
 
 // telecomando Bluetooth (anello o pedale): ogni gesto arriva come un tasto o un giro di rotella
 const ACT={go:'Avvia (da fermo) · +1 battuta (mentre suona)',prev:'−1 battuta',fast:'Più veloce (tenendo premuto)',slow:'Più lento (tenendo premuto)',pick:'Elenco brani · apri il brano scelto',tap:'Batti / riallinea',play:'Suona / pausa'};
