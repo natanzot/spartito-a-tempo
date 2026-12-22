@@ -127,12 +127,13 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   </div>
 </div>
 
-<h2>Pedale o clicker Bluetooth</h2>
+<h2>Telecomando Bluetooth (anello o pedale)</h2>
 <div class="card">
-  <p>Collega al telefono un pedale voltapagina Bluetooth (quelli che fanno da tastiera). <b>Tasto 1</b> (avanti, giù, Pagina giù, Spazio): <b>Batti</b>, cioè attacco da fermo e riallineamento mentre suoni.</p>
-  <label class="chk">Tasto 2 (indietro, su, Pagina su): <select id="key2"><option value="next">+1 battuta</option><option value="prev">−1 battuta</option><option value="late">App indietro (¼ di colpo)</option><option value="early">App avanti (¼ di colpo)</option><option value="play">Suona / pausa</option></select></label>
-  <p id="keyinfo" class="hint">Premi un tasto del pedale per provarlo: qui vedi cosa arriva.</p>
-  <p class="hint">I telecomandi per selfie di solito mandano i tasti del volume, che Chrome non passa alla pagina: con quelli non funziona.</p>
+  <p>Collega il telecomando al telefono via Bluetooth. Funziona con quelli che mandano tasti (frecce, pagina su/giù, spazio) o la rotella del mouse.</p>
+  <div class="bar" style="margin-top:4px"><b style="min-width:5.5em">Tasto 1</b> <span>Batti: attacco da fermo, riallinea mentre suoni</span> <button id="learn1">Associa</button></div>
+  <div class="bar"><b style="min-width:5.5em">Tasto 2</b> <select id="key2"><option value="next">+1 battuta</option><option value="prev">−1 battuta</option><option value="late">App indietro (¼ di colpo)</option><option value="early">App avanti (¼ di colpo)</option><option value="play">Suona / pausa</option></select> <button id="learn2">Associa</button></div>
+  <p id="keyinfo" class="hint" style="font-weight:800">Premi un tasto del telecomando: qui vedi cosa arriva. Se non arriva niente, il telecomando manda segnali che il browser non passa alla pagina.</p>
+  <p class="hint">Associa: premi il pulsante e poi il tasto del telecomando che vuoi usare. <button id="resetkeys" style="min-height:36px;font-size:14px">Ripristina</button></p>
 </div>
 
 <h2>Opzioni</h2>
@@ -526,21 +527,44 @@ function analyse(frames){
 function stopMic(){if(!mic)return;clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
 $('micbtn').onclick=()=>mic?stopMic():startMic();
 
-// pedale / clicker Bluetooth: arriva come tastiera
-const K1=new Set(['PageDown','ArrowRight','ArrowDown',' ','Enter','MediaTrackNext']),K2=new Set(['PageUp','ArrowLeft','ArrowUp','Backspace','MediaTrackPrevious']);
-try{const v=localStorage.getItem('key2');if(v)$('key2').value=v}catch(e){}
+// telecomando Bluetooth (anello o pedale): tasti, frecce, pagina, rotella del mouse
+const DEF={};for(const k of['PageDown','ArrowRight','ArrowDown',' ','Enter','MediaTrackNext','MediaPlayPause','AudioVolumeDown'])DEF['k:'+k]=1;
+for(const k of['PageUp','ArrowLeft','ArrowUp','Backspace','MediaTrackPrevious','AudioVolumeUp'])DEF['k:'+k]=2;
+DEF['w:down']=1;DEF['w:up']=2;DEF['w:right']=1;DEF['w:left']=2;
+let binds={...DEF},learn=0,lastWheel=0;
+try{const v=JSON.parse(localStorage.getItem('binds')||'null');if(v)binds=v;const k2=localStorage.getItem('key2');if(k2)$('key2').value=k2}catch(e){}
+const saveB=()=>{try{localStorage.setItem('binds',JSON.stringify(binds))}catch(e){}};
 $('key2').onchange=()=>{try{localStorage.setItem('key2',$('key2').value)}catch(e){}};
-addEventListener('keydown',e=>{
-  if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox'&&e.target.type!=='range')return;
-  const k=e.key,one=K1.has(k),two=K2.has(k);
-  $('keyinfo').textContent='Ultimo tasto ricevuto: '+(k===' '?'Spazio':k)+(one?' → Batti':two?' → '+$('key2').selectedOptions[0].text:' (non usato)');
-  if(!one&&!two)return;
-  e.preventDefault();if(e.repeat)return;
-  document.activeElement?.blur?.();audio();
-  if(one){tapAt(heardNow(e.timeStamp||performance.now()));const b=$('beatdot');b.className='on';setTimeout(()=>b.className='',90);return}
+const nice=sig=>{const[t,v]=[sig[0],sig.slice(2)];return t==='w'?'rotella '+({down:'giù',up:'su',left:'sinistra',right:'destra'}[v]):v===' '?'Spazio':v};
+function signal(sig,ts,ev){
+  const info=$('keyinfo');
+  if(learn){for(const k in binds)if(binds[k]===learn)delete binds[k];binds[sig]=learn;saveB();info.textContent=`Tasto ${learn} = ${nice(sig)}. Fatto.`;learn=0;ev?.preventDefault();return}
+  const which=binds[sig];
+  info.textContent='Ultimo segnale: '+nice(sig)+(which===1?' → Batti':which===2?' → '+$('key2').selectedOptions[0].text:' (non usato)');
+  if(!which)return;
+  ev?.preventDefault();document.activeElement?.blur?.();audio();
+  if(which===1){tapAt(heardNow(ts));const b=$('beatdot');b.className='on';setTimeout(()=>b.className='',90);return}
   const a=$('key2').value;
   if(a==='play')S.playing?pause():play();else if(a==='next')shiftBeats(barLen());else if(a==='prev')shiftBeats(-barLen());else if(a==='late')shiftBeats(.25);else if(a==='early')shiftBeats(-.25);
+}
+addEventListener('keydown',e=>{
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&!/checkbox|range|radio/.test(e.target.type))return;
+  if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key))return;
+  if(e.repeat){if(binds['k:'+e.key])e.preventDefault();return}
+  signal('k:'+e.key,e.timeStamp||performance.now(),e);
 });
+addEventListener('wheel',e=>{
+  const dx=Math.abs(e.deltaX)>Math.abs(e.deltaY),d=dx?e.deltaX:e.deltaY;if(!d)return;
+  const sig='w:'+(dx?(d>0?'right':'left'):(d>0?'down':'up'));
+  if(!learn&&!binds[sig])return;
+  if(!learn&&!document.body.classList.contains('stage')&&!S.playing)return; // fuori dal palco e da fermo la rotella scorre la pagina
+  e.preventDefault();
+  const now=performance.now();if(now-lastWheel<250){lastWheel=now;return}lastWheel=now; // una raffica di rotella = un tocco
+  signal(sig,e.timeStamp||now);
+},{passive:false});
+$('learn1').onclick=()=>{learn=1;$('keyinfo').textContent='Premi adesso il tasto 1 del telecomando…'};
+$('learn2').onclick=()=>{learn=2;$('keyinfo').textContent='Premi adesso il tasto 2 del telecomando…'};
+$('resetkeys').onclick=()=>{binds={...DEF};saveB();$('keyinfo').textContent='Tasti riportati come all\'inizio.'};
 
 
 // ---------- disegno ----------
