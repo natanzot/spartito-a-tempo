@@ -107,7 +107,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="setup" class="sb" aria-label="Impostazioni">⚙<small>Opzioni</small></button>
 </div></div>
 <div id="pinbox" hidden><div><b>Brani della banda</b><p>Inserisci il PIN (una volta sola su questo telefono)</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p id="pinmsg"></p><button id="pinok">Apri</button> <button id="pinno">Più tardi</button></div></div>
-<div id="picker" hidden><div id="phead"><b>Scegli il brano</b><span id="pf"><button data-f="all" class="on">Tutti</button><button data-f="corteo">Corteo</button></span><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
+<div id="picker" hidden><div id="phead"><b>Scegli il brano</b><span id="pf"><button data-f="all" class="on">Tutti</button><button data-f="corteo">Corteo</button></span><button id="pfull" aria-label="Schermo intero">⛶</button><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
 <div id="tester" hidden><div id="phead"><b>Prova del telecomando</b><button id="tclose">Fine</button></div><pre id="tlog"></pre><p class="hint">Qui i tasti non fanno niente: vedi solo cosa riceve l'app. Se premendo un tasto non compare nulla, quel tasto non arriva al browser (succede con i tasti del volume).</p></div>
 <div id="back"><button id="tostage">🎺 Torna allo spartito</button></div>
 
@@ -491,7 +491,7 @@ function applyStage(){const st=(landQ.matches||!!document.fullscreenElement)&&!s
 landQ.addEventListener('change',applyStage);document.addEventListener('fullscreenchange',applyStage);
 $('pick2').onclick=()=>openPicker();
 $('pf').addEventListener('click',e=>{const f=e.target.dataset.f;if(!f)return;pf=f;pk=0;renderPicker()});
-$('stage').addEventListener('pointerdown',()=>{if(document.body.classList.contains('stage')&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})},true);$('pclose').onclick=closePicker;
+$('pclose').onclick=closePicker;$('pfull').onclick=()=>$('full').click();
 $('plist').addEventListener('click',e=>{const i=e.target.closest('[data-pick]')?.dataset.pick;if(i!=null)choosePick(+i)});
 $('setup').onclick=()=>{setupMode=true;applyStage();scrollTo(0,0)};
 $('tostage').onclick=()=>{setupMode=false;applyStage()};
