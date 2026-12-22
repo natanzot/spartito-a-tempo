@@ -40,6 +40,9 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 #qbpm{background:none}
 .qback{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important;font-size:18px;min-height:52px}
 @media (orientation:portrait){#qgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#goto{position:fixed;inset:0;z-index:22;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}#goto[hidden]{display:none}
+#ggrid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:minmax(64px,1fr);gap:8px;min-height:0;overflow:auto}
+#ggrid .qt{font-size:34px}#ggrid .qt.st{font-size:22px}
 #picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
 #picker[hidden],#tester[hidden]{display:none}
 #tester{position:fixed;inset:0;z-index:23;background:var(--bg);padding:12px 16px;display:flex;flex-direction:column;touch-action:none}
@@ -52,12 +55,12 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 .pn{display:inline-block;min-width:1.8em;color:var(--mute);font-weight:600}#plist button.hl .pn{color:#fff}
 .trk input[type=number]{width:4em}
 body.stage{overflow:hidden;height:100dvh}
-body.stage header,body.stage main>*:not(#rollwrap):not(#picker):not(#tester):not(#pinbox):not(#quick){display:none}
+body.stage header,body.stage main>*:not(#rollwrap):not(#picker):not(#tester):not(#pinbox):not(#quick):not(#goto){display:none}
 body.stage main{padding:0;max-width:none}
 body.stage #rollwrap{position:fixed;inset:0;margin:0;border:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.stage canvas{height:100%;min-height:0}
 body.stage{touch-action:none;overscroll-behavior:none}
-body.stage #stage{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)) minmax(0,1.6fr) repeat(6,minmax(0,1fr));grid-template-rows:auto auto;grid-auto-flow:column;padding:5px 8px;gap:3px 6px;border-top:1px solid var(--line);background:var(--bg)}
+body.stage #stage{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)) minmax(0,1.6fr) repeat(7,minmax(0,1fr));grid-template-rows:auto auto;grid-auto-flow:column;padding:5px 8px;gap:3px 6px;border-top:1px solid var(--line);background:var(--bg)}
 body.stage #sinfo,body.stage #sinfo2{grid-column:1;font-size:12px;min-height:0;gap:6px}body.stage #sinfo{flex-wrap:wrap}body.stage #sbpm{margin-left:0}
 body.stage .sb{grid-row:1/3;grid-column:auto;min-height:56px;font-size:20px}body.stage .sb small{font-size:11px}body.stage #tap2{font-size:19px}
 body.stage .sb{min-height:0}
@@ -112,6 +115,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="barp2" class="sb" aria-label="Avanti di una battuta">+1<small>battuta</small></button>
   <button id="slow2" class="sb" aria-label="Più lento">−<small>più lento</small></button>
   <button id="fast2" class="sb" aria-label="Più veloce">+<small>più veloce</small></button>
+  <button id="goto2" class="sb" aria-label="Vai a">⤴<small>Vai a</small></button>
   <button id="pick2" class="sb" aria-label="Elenco brani">☰<small>Brani</small></button>
   <button id="setup" class="sb" aria-label="Impostazioni">⚙<small>Opzioni</small></button>
 </div></div>
@@ -129,6 +133,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="qtest" class="qt">🔍<small>Prova l'anello</small></button>
   <button id="qall" class="qt">⚙<small>Tutte le impostazioni</small></button>
 </div></div>
+<div id="goto" hidden><div id="phead"><b>Riparti da</b><button id="gclose" class="qback">🎺 Torna allo spartito</button></div><div id="ggrid"></div><p class="hint" style="margin:6px 0 0">Oppure scorri lo spartito col dito e tocca la battuta da cui ripartire.</p></div>
 <div id="pinbox" hidden><div><b>Brani della banda</b><p>Inserisci il PIN (una volta sola su questo telefono)</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p id="pinmsg"></p><button id="pinok">Apri</button> <button id="pinno">Più tardi</button></div></div>
 <div id="picker" hidden><div id="phead"><b>Scegli il brano</b><span id="pf"><button data-f="all" class="on">Tutti</button><button data-f="corteo">Corteo</button></span><button id="pinst" hidden>📲 Installa</button><button id="pfull" aria-label="Schermo intero">⛶</button><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
 <div id="tester" hidden><div id="phead"><b>Prova del telecomando</b><button id="tclose">Fine</button></div><pre id="tlog"></pre><p class="hint">Qui i tasti non fanno niente: vedi solo cosa riceve l'app. Se premendo un tasto non compare nulla, quel tasto non arriva al browser (succede con i tasti del volume).</p></div>
@@ -466,6 +471,7 @@ function setFactor(f){
 }
 function loopRange(){const n=S.bars.length,f=Math.min(n,Math.max(1,+$('from').value||1)),t=Math.min(n,Math.max(f,+$('to').value||f));return[S.bars[f-1],t<n?S.bars[t]:S.len]}
 function play(o={}){
+  view.line=null;
   if(!S.tracks.length){$('file').click();return}
   audio();S.playing=true;$('play').textContent='❚❚ Pausa';$('play2').firstChild.nodeValue='❚❚';
   try{navigator.wakeLock?.request('screen').then(w=>S.wl=w).catch(()=>{})}catch(e){}
@@ -523,6 +529,15 @@ function ovClose(n){if(OV[OV.length-1]===n)history.back();else CLOSE[n]()}
 addEventListener('popstate',()=>{const n=OV.pop();if(n)CLOSE[n]()});
 CLOSE.setup=()=>{setupMode=false;applyStage()};
 CLOSE.quick=()=>{$('quick').hidden=true};
+CLOSE.goto=()=>{$('goto').hidden=true};
+// «Vai a»: dall'inizio o da una lettera (la prima volta che compare)
+function goBeat(b){if(S.playing)pause();S.beat=b;view.line=null;draw();updateTempoUI()}
+$('goto2').onclick=()=>{
+  const seen=new Set(),L=[`<button class="qt st" data-b="0">⏮<small>Dall'inizio</small></button>`];
+  Object.entries(S.marks||{}).map(([i,m])=>[+i,m]).sort((a,b)=>a[0]-b[0]).forEach(([i,m])=>{if(!m||seen.has(m))return;seen.add(m);L.push(`<button class="qt" data-b="${S.bars[i]}">${m.replace(/[&<>]/g,'')}<small>battuta ${barNo(i)}</small></button>`)});
+  $('ggrid').innerHTML=L.join('');$('goto').hidden=false;ovOpen('goto')};
+$('ggrid').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;goBeat(+b.dataset.b);ovClose('goto')};
+$('gclose').onclick=()=>ovClose('goto');
 CLOSE.tester=()=>{testing=false;$('tester').hidden=true};
 function openSetup(){setupMode=true;applyStage();scrollTo(0,0);ovOpen('setup')}
 $('tostage').onclick=()=>ovClose('setup');
@@ -732,11 +747,13 @@ addEventListener('pointerdown',e=>{
   ptr={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId,type:e.pointerType,hold:0};
 },true);
 addEventListener('pointermove',e=>{if(!ptr||e.pointerId!==ptr.id)return;const dy=e.clientY-ptr.y,dx=e.clientX-ptr.x;
+  if(e.target===cv&&$('rows').value==='2'&&!learn&&!testing)return; // il dito sullo spartito lo scorre
   if((capt()||learn)&&Math.abs(dy)>60&&Math.abs(dy)>Math.abs(dx)*1.5&&e.timeStamp-ptr.t>700){ // scorrimento lungo = tenuto
     if(e.timeStamp-ptr.hold>220){if(!ptr.hold)signal('s:'+(dy<0?'up':'down'),ptr.t);ptr.hold=e.timeStamp;signal('s:'+(dy<0?'up':'down'),e.timeStamp,null,true)}}},true);
 addEventListener('pointerup',e=>{if(!ptr||e.pointerId!==ptr.id)return;const p=ptr;ptr=null;if(p.hold)return;
   if(!(capt()||learn))return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y,ad=Math.max(Math.abs(dx),Math.abs(dy));
+  if(ad>40&&e.target===cv&&$('rows').value==='2'&&!learn&&!testing&&e.timeStamp-p.t>200)return;
   if(ad>40){const sig='s:'+(Math.abs(dy)>Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right'));if(Math.abs(dy)>Math.abs(dx)||!(!S.playing&&e.target===cv))signal(sig,p.t)}
   else if(ad<12&&e.timeStamp-p.t<400){const sg=p.type==='mouse'?'m:sinistro':'c:tap';if(testing||learn||binds[sg])signal(sg,p.t)}
 },true);
@@ -969,6 +986,7 @@ function lines(L,w,gp,z){
   while(i<n){let j=i+1;while(j<n&&(xof(sp,end(j+1))-xof(sp,S.bars[i]))*gp<=avail)j++;out.push({b0:S.bars[i],b1:end(j)});i=j}
   L._lk=key;L._ln=out;return out;
 }
+let view={line:null,until:0},VW={ci:0,n:1,rowH:100,w:100,slots:[]};
 function drawStaff(){
   const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
@@ -979,16 +997,20 @@ function drawStaff(){
   if($('rows').value==='2'){
     const rowH=h/2,gp=Math.max(7,Math.min(13,rowH/16.5,w/48)),{clefW}=staffGeom(L,gp),ln=lines(L,w,gp,z);
     let ci=0;for(let i=0;i<ln.length;i++)if(vb>=ln[i].b0-1e-6)ci=i;
+    if(view.line!=null&&(view.line>=ln.length||S.playing&&performance.now()>view.until))view.line=null;
+    const vl=view.line??ci;VW={ci,n:ln.length,rowH,w,slots:[]};
     const xL=clefW,xR=w-gp*1.2;
-    for(const li of[ci,ci+1]){const l=ln[li];if(!l)continue;
+    for(const li of[vl,vl+1]){const l=ln[li];if(!l)continue;
       const slot=li%2,midY=slot*rowH+rowH*.52,Y=d=>midY-(d-L.mid)*gp/2;
       const u0=xof(sp,l.b0),u1=xof(sp,l.b1),k=Math.min(1.6,(xR-xL-gp*1.4)/((u1-u0)*gp)),X=b=>xL+gp*1.4+(xof(sp,b)-u0)*gp*k;
+      VW.slots.push({y0:slot*rowH,y1:slot*rowH+rowH,b0:l.b0,b1:l.b1,X,gp});
       if(li!==ci)g.globalAlpha=.82;
       drawLine(L,gp,midY,X,xL,xR,l.b0,l.b1,col,true);
       {const k=barIndex(l.b0);drawHeader(L,gp,midY,Y,clefW,bg,col.ink,(k===0||sigChg(k))?S.sig[k]:false)}g.globalAlpha=1;
       if(li===ci&&vb>=l.b0){const x=X(vb)+gp*.65;g.globalAlpha=.8;g.fillStyle=col.red;g.fillRect(x-1.5,midY-gp*3.5,3,gp*7);g.globalAlpha=1}
     }
     g.fillStyle=css('--line');g.fillRect(0,rowH,w,1);
+    if(view.line!=null){const t='Tocca una battuta per ripartire da lì';g.font='700 14px Figtree,system-ui';const tw=g.measureText(t).width;g.fillStyle=col.red;g.globalAlpha=.92;g.fillRect(w-tw-24,rowH-13,tw+20,26);g.globalAlpha=1;g.fillStyle='#fff';g.textBaseline='middle';g.fillText(t,w-tw-14,rowH);g.textBaseline='alphabetic'}
   }else{
     const gp=Math.max(8,Math.min(15,h/17)),midY=h*.4,Y=d=>midY-(d-L.mid)*gp/2,{clefW}=staffGeom(L,gp),px=clefW+gp*4;
     const u=xof(sp,vb),X=b=>px+(xof(sp,b)-u)*gp;
@@ -1003,9 +1025,18 @@ function draw(){if($('view').value==='roll')drawRoll();else drawStaff()}
 new ResizeObserver(draw).observe(cv);
 // trascina per spostarsi
 let drag=null;
-cv.addEventListener('pointerdown',e=>{if(S.playing)return;drag={x:e.clientX,b:S.beat};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const pps=Math.max(95,Math.min(150,cv.clientWidth/7));S.beat=Math.max(0,Math.min(S.len,drag.b-(e.clientX-drag.x)/pps));draw()});
-cv.addEventListener('pointerup',()=>{if(drag){S.beat=Math.round(S.beat*2)/2;drag=null;draw();updateTempoUI()}});
+// due righe: il dito scorre la partitura (il punto di esecuzione resta), un tocco su una battuta la sceglie come partenza
+cv.addEventListener('pointerdown',e=>{if($('rows').value==='2'){drag={x:e.clientX,y:e.clientY,t:e.timeStamp,l:view.line??VW.ci,m:0};cv.setPointerCapture(e.pointerId);return}
+  if(S.playing)return;drag={x:e.clientX,b:S.beat};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;
+  if(drag.l!=null){const dx=e.clientX-drag.x,dy=e.clientY-drag.y,d=Math.abs(dy)>Math.abs(dx)?dy:dx;drag.m=Math.max(drag.m,Math.abs(dx),Math.abs(dy));
+    if(drag.m>12){const l=Math.max(0,Math.min(VW.n-1,drag.l-Math.round(d/(Math.abs(dy)>Math.abs(dx)?VW.rowH*.6:VW.w*.35))));view.line=l===VW.ci?null:l;view.until=performance.now()+5000;draw()}return}
+  const pps=Math.max(95,Math.min(150,cv.clientWidth/7));S.beat=Math.max(0,Math.min(S.len,drag.b-(e.clientX-drag.x)/pps));draw()});
+cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
+  if(d.l!=null){if(d.m<12&&e.timeStamp-d.t<450&&!binds['c:tap']){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,sl=VW.slots.find(s=>y>=s.y0&&y<s.y1);
+      if(sl){let bi=null;S.bars.forEach((b,i)=>{if(b>=sl.b0-1e-6&&b<sl.b1-1e-6&&sl.X(b)-sl.gp*1.2<=x)bi=i});if(bi==null)bi=barIndex(sl.b0);goBeat(S.bars[bi])}}
+    return}
+  S.beat=Math.round(S.beat*2)/2;draw();updateTempoUI()});
 for(const id of['slide','loop','from','to','names','view','zoom','rows'])$(id).addEventListener('input',draw);
 
 // ---------- file ----------
