@@ -47,10 +47,12 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 body.stage{overflow:hidden;height:100dvh}
 body.stage header,body.stage main>*:not(#rollwrap):not(#picker):not(#tester):not(#pinbox){display:none}
 body.stage main{padding:0;max-width:none}
-body.stage #rollwrap{position:fixed;inset:0;margin:0;border:0;display:grid;grid-template-columns:minmax(0,1fr) min(30vw,230px);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-body.stage canvas{height:100dvh}
+body.stage #rollwrap{position:fixed;inset:0;margin:0;border:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.stage canvas{height:100%;min-height:0}
 body.stage{touch-action:none;overscroll-behavior:none}
-body.stage #stage{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);grid-template-rows:auto;padding:8px;gap:7px;height:100dvh;border-left:1px solid var(--line);background:var(--bg)}
+body.stage #stage{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)) minmax(0,1.6fr) repeat(6,minmax(0,1fr));grid-template-rows:auto auto;grid-auto-flow:column;padding:5px 8px;gap:3px 6px;border-top:1px solid var(--line);background:var(--bg)}
+body.stage #sinfo,body.stage #sinfo2{grid-column:1;font-size:12px;min-height:0;gap:6px}body.stage #sinfo{flex-wrap:wrap}body.stage #sbpm{margin-left:0}
+body.stage .sb{grid-row:1/3;grid-column:auto;min-height:56px;font-size:20px}body.stage .sb small{font-size:11px}body.stage #tap2{font-size:19px}
 body.stage .sb{min-height:0}
 body.setup #back{display:block;position:sticky;top:0;z-index:5;padding:8px 16px;background:var(--bg)}
 body.setup #back button{width:100%;background:var(--red);border-color:var(--red);color:#fff}
@@ -812,10 +814,11 @@ function drawHeader(L,gp,midY,Y,clefW,bg,ink,full){
     g.fillStyle=ink;g.font=`${gp*4}px Leland`;g.textAlign='left';const sg=full;g.fillText(dig(sg[0]),tx,midY-gp);g.fillText(dig(sg[1]),tx,midY+gp)}
 }
 function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
-  const {ink,mute,red,brass}=col,Y=d=>midY-(d-L.mid)*gp/2,top=Y(L.mid+4),bot=Y(L.mid-4);
+  const {ink,mute,red,brass,pos}=col,Y=d=>midY-(d-L.mid)*gp/2,top=Y(L.mid+4),bot=Y(L.mid-4);
   const tr=S.tracks[S.show],sl=$('slide').checked&&tr.ch!==9,nn=$('names').checked,vb=S.vbeat;
-  const posY=bot+gp*3.3,dynY=posY+gp*(nn?3.4:2.3);
   const inL=t=>t>=b0-1e-6&&t<b1-1e-6;
+  let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0))}
+  const posY=Math.min(top-gp*1.5,hi-gp*.9),numY=posY-gp*(sl?2.2:0),nameY=bot+gp*2.6,dynY=bot+gp*(nn?4.4:3.0);
   g.fillStyle=ink;for(let i=-2;i<=2;i++)g.fillRect(xL,midY+i*gp-gp*.055,xR-xL,gp*.11);
   // stanghette, numeri di battuta, lettere di prova
   S.bars.forEach((b,i)=>{if(b<b0-1e-6||b>b1+1e-6)return;const chg=sigChg(i),x=X(b)-gp*(.9+(chg?2.4:0));if(x<xL-2||x>xR+2)return;
@@ -824,8 +827,8 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
     if(!atStart&&chg&&b<b1-1e-6){const dig=n=>String(n).split('').map(d=>SM(0xE080+ +d)).join('');g.fillStyle=ink;g.font=`${gp*4}px Leland`;g.textAlign='left';g.fillText(dig(S.sig[i][0]),x+gp*.6,midY-gp);g.fillText(dig(S.sig[i][1]),x+gp*.6,midY+gp)}
     if(!atStart){g.fillStyle=ink;if(kind==='double'){g.fillRect(x-gp*.45,top,gp*.16,bot-top);g.fillRect(x,top,gp*.16,bot-top)}else g.fillRect(x,top,gp*.16,bot-top)}
     if(b<b1-1e-6){
-      if(atStart||!lineStart){g.fillStyle=mute;g.font=`italic 600 ${Math.round(gp*1.05)}px Figtree,system-ui`;g.textBaseline='alphabetic';g.fillText(String(barNo(i)),(atStart?xL+gp*.2:x+gp*.3),top-gp*1.6)}
-      const mk=S.marks?.[i];if(mk){g.font=`800 ${Math.round(gp*1.6)}px Figtree,system-ui`;const tw=g.measureText(mk).width,bx=(atStart?xL+gp*2.4:x+gp*.2),by=top-gp*4.6;
+      if(atStart||!lineStart){g.fillStyle=mute;g.font=`italic 600 ${Math.round(gp*1.05)}px Figtree,system-ui`;g.textBaseline='alphabetic';g.fillText(String(barNo(i)),(atStart?xL+gp*.2:x+gp*.3),sl?numY:top-gp*1.6)}
+      const mk=S.marks?.[i];if(mk){g.font=`800 ${Math.round(gp*1.6)}px Figtree,system-ui`;const tw=g.measureText(mk).width,bx=(atStart?xL+gp*2.4:x+gp*.2),by=(sl?numY:top-gp*1.6)-gp*1.7;
         g.strokeStyle=ink;g.lineWidth=gp*.14;g.strokeRect(bx,by,tw+gp*.9,gp*2.1);g.fillStyle=ink;g.fillText(mk,bx+gp*.45,by+gp*1.65)}
     }});
   if(Math.abs(b1-S.len)<1e-6){const x=X(b1)-gp*.9;if(x<=xR+2){g.fillStyle=ink;g.fillRect(x-gp*.75,top,gp*.16,bot-top);g.fillRect(x-gp*.3,top,gp*.55,bot-top)}}
@@ -872,9 +875,8 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
         else{glyph(it.up?cp[1]:cp[0],x+gp*.35,ya,gp,c);ya+=it.up?gp*.9:-gp*.9}}}
     // posizione (e nome) sotto il rigo, tutte sulla stessa riga
     if(!it.cont&&(sl||nn)){g.textBaseline='alphabetic';g.textAlign='center';const cx=x+hw/2;
-      let yy=Math.max(posY,Y(Math.min(...ds))+gp*2.6);
-      if(sl){const p=slidePos(it.heads[0].p);if(p){g.font=`800 ${Math.round(gp*1.3)}px Figtree,system-ui`;g.fillStyle=now?red:ink;g.fillText(String(p),cx,yy);yy+=gp*1.5}}
-      if(nn){g.font=`600 ${Math.round(gp*.95)}px Figtree,system-ui`;g.fillStyle=now?red:mute;g.fillText(NAMES[it.heads[0].p%12],cx,yy)}
+      if(sl){const p=slidePos(it.heads[0].p);if(p){g.font=`800 ${Math.round(gp*1.9)}px Figtree,system-ui`;g.fillStyle=pos;g.fillText(String(p),cx,posY);if(now){g.fillStyle=red;g.fillRect(cx-gp*.7,posY+gp*.3,gp*1.4,gp*.25)}}}
+      if(nn){g.font=`600 ${Math.round(gp*.95)}px Figtree,system-ui`;g.fillStyle=now?red:mute;g.fillText(NAMES[it.heads[0].p%12],cx,Math.max(nameY,Y(Math.min(...ds))+gp*2.2))}
       g.textAlign='left'}
   }
   // dinamiche e forcelle sotto
@@ -910,14 +912,14 @@ function drawStaff(){
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
   const tr=S.tracks[S.show];if(!tr){g.fillStyle=css('--mute');g.font='600 17px Figtree,system-ui';g.textAlign='center';g.fillText('Tocca “Aggiungi brani” e scegli i file .mscz o MIDI',w/2,h/2);g.textAlign='left';return}
-  const L=layout(tr),col={ink:css('--ink'),mute:css('--mute'),red:'#e6261f',brass:css('--brass')},bg=css('--roll');
+  const L=layout(tr),col={ink:css('--ink'),mute:css('--mute'),red:'#1a73e8',pos:'#e0221b',brass:css('--brass')},bg=css('--roll');
   const vb=S.vbeat=S.beat,z=+$('zoom').value||1,sp=spacing(L,z);
   if($('rows').value==='2'){
-    const rowH=h/2,gp=Math.max(7,Math.min(14,rowH/17,w/42)),{clefW}=staffGeom(L,gp),ln=lines(L,w,gp,z);
+    const rowH=h/2,gp=Math.max(7,Math.min(13,rowH/16.5,w/48)),{clefW}=staffGeom(L,gp),ln=lines(L,w,gp,z);
     let ci=0;for(let i=0;i<ln.length;i++)if(vb>=ln[i].b0-1e-6)ci=i;
     const xL=clefW,xR=w-gp*1.2;
     for(const li of[ci,ci+1]){const l=ln[li];if(!l)continue;
-      const slot=li%2,midY=slot*rowH+rowH*.42,Y=d=>midY-(d-L.mid)*gp/2;
+      const slot=li%2,midY=slot*rowH+rowH*.52,Y=d=>midY-(d-L.mid)*gp/2;
       const u0=xof(sp,l.b0),u1=xof(sp,l.b1),k=Math.min(1.6,(xR-xL-gp*1.4)/((u1-u0)*gp)),X=b=>xL+gp*1.4+(xof(sp,b)-u0)*gp*k;
       if(li!==ci)g.globalAlpha=.82;
       drawLine(L,gp,midY,X,xL,xR,l.b0,l.b1,col,true);
