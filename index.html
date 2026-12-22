@@ -812,7 +812,10 @@ function drawRoll(){
 // ---------- pentagramma ----------
 const STD=[16,12,8,6,4,3,2,1.5,1,.75,.5,.375,.25,.1875,.125,.0625];
 const DOTTED=new Set([12,6,3,1.5,.75,.375,.1875]);
-const splitDur=d=>{const o=[];let r=d;while(r>1e-3){const v=STD.find(x=>x<=r+1e-3)||r;o.push(v);r-=v}return o};
+// terzine: durate pari a 2/3 di un valore normale
+const TRI=[8/3,4/3,2/3,1/3,1/6,1/12],isTri=v=>TRI.some(t=>Math.abs(v-t)<2e-3);
+const bv=v=>isTri(v)?v*1.5:DOTTED.has(v)?v/1.5:v;
+const splitDur=d=>{const o=[];let r=d;while(r>1e-3){if(isTri(r)){o.push(r);break}const v=STD.find(x=>x<=r+1e-3)||r;o.push(v);r-=v}return o};
 const FL=[[0,0],[1,-1],[1,0],[2,-1],[2,0],[3,0],[4,-1],[4,0],[5,-1],[5,0],[6,-1],[6,0]];
 const SH=[[0,0],[0,1],[1,0],[1,1],[2,0],[3,0],[3,1],[4,0],[4,1],[5,0],[5,1],[6,0]];
 const FORD=[6,2,5,1,4,0,3],SORD=[3,0,4,1,5,2,6];
@@ -855,7 +858,7 @@ function layout(tr){
   const gk=it=>{const k=barIndex(it.s),u=unitOf(S.sig[k]);return k*1000+Math.floor((it.s-S.bars[k])/u+1e-4)};
   let grp=[];const flush=()=>{if(grp.length>1){const up=grp.reduce((a,i)=>a+(i.up?1:-1),0)>=0;grp.forEach(i=>{i.up=up;i.beam=grp})}grp=[]};
   for(const it of out){
-    const base=DOTTED.has(it.v)?it.v/1.5:it.v;
+    const base=bv(it.v);
     if(it.note&&base<=.5&&(!grp.length||gk(grp[0])===gk(it)))grp.push(it);
     else{flush();if(it.note&&base<=.5)grp.push(it)}
   }flush();
@@ -897,7 +900,7 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
   const {ink,mute,red,brass,pos}=col,Y=d=>midY-(d-L.mid)*gp/2,top=Y(L.mid+4),bot=Y(L.mid-4);
   const tr=S.tracks[S.show],sl=$('slide').checked&&tr.ch!==9,nn=$('names').checked,vb=S.vbeat;
   const inL=t=>t>=b0-1e-6&&t<b1-1e-6;
-  let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0)-(!it.up&&it.art?.some(a=>a!=='marc'&&a!=='ferm')?gp*1.3:0))}
+  let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0)-(!it.up&&it.art?.some(a=>a!=='marc'&&a!=='ferm')?gp*1.3:0)-(isTri(it.v)?gp*1.5:0))}
   const posY=Math.min(top-gp*1.5,hi-gp*.9),numY=posY-gp*(sl?2.2:0),nameY=bot+gp*2.6,dynY=bot+gp*(nn?4.4:3.0);
   g.fillStyle=ink;for(let i=-2;i<=2;i++)g.fillRect(xL,midY+i*gp-gp*.055,xR-xL,gp*.11);
   // stanghette, numeri di battuta, lettere di prova
@@ -921,7 +924,7 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
     if(!inL(it.s))continue;
     const x=headX(it);if(x<xL-gp*3||x>xR+gp*3)continue;
     const now=vb>=it.s-1e-4&&vb<it.s+it.v;const c=now?red:ink;
-    const base=DOTTED.has(it.v)?it.v/1.5:it.v,dot=DOTTED.has(it.v);
+    const base=bv(it.v),dot=DOTTED.has(it.v)&&!isTri(it.v);it._x=x;
     if(it.rest){drawRest(it,x,X(it.s+it.v),base,dot,gp,midY,c);continue}
     const ds=it.heads.map(hh=>hh.diat);
     for(const [k,hd] of it.heads.entries()){
@@ -943,8 +946,8 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
       const nf=base<=.125?3:base<=.25?2:base<=.5?1:0;
       if(nf&&it.beam){const bm=it.beam,i=bm.indexOf(it),bt=gp*.5,dir=it.up?1:-1,gap=gp*.75;
         if(i<bm.length-1){const nx=bm[i+1],x2=stemX(nx,headX(nx));g.fillRect(sx-stemW/2,ey-(it.up?0:bt),x2-sx+stemW,bt);
-          const nb=DOTTED.has(nx.v)?nx.v/1.5:nx.v;for(let f=1;f<nf&&f<(nb<=.125?3:nb<=.25?2:1);f++)g.fillRect(sx-stemW/2,ey+dir*f*gap-(it.up?0:bt),x2-sx+stemW,bt)}
-        const prev=bm[i-1],pb=prev?(DOTTED.has(prev.v)?prev.v/1.5:prev.v):1,nxt=bm[i+1],nb2=nxt?(DOTTED.has(nxt.v)?nxt.v/1.5:nxt.v):1;
+          const nb=bv(nx.v);for(let f=1;f<nf&&f<(nb<=.125?3:nb<=.25?2:1);f++)g.fillRect(sx-stemW/2,ey+dir*f*gap-(it.up?0:bt),x2-sx+stemW,bt)}
+        const prev=bm[i-1],pb=prev?bv(prev.v):1,nxt=bm[i+1],nb2=nxt?bv(nxt.v):1;
         for(let f=1;f<nf;f++){const hasN=nxt&&nb2<=(f===1?.25:.125),hasP=prev&&pb<=(f===1?.25:.125);if(!hasN&&!hasP){const sx2=nxt?sx:sx-gp*1.2;g.fillRect(sx2,ey+dir*f*gap-(it.up?0:bt),gp*1.2,bt)}}}
       else if(nf)glyph(it.up?[0xE240,0xE242,0xE244][nf-1]:[0xE241,0xE243,0xE245][nf-1],sx-stemW/2,ey,gp,c);
     }
@@ -959,6 +962,11 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
       if(nn){g.font=`600 ${Math.round(gp*.95)}px Figtree,system-ui`;g.fillStyle=now?red:mute;g.fillText(NAMES[it.heads[0].p%12],cx,Math.max(nameY,Y(Math.min(...ds))+gp*2.2))}
       g.textAlign='left'}
   }
+  // numero «3» sopra le terzine
+  {let grp=[],acc=0;const fl=()=>{if(grp.length>1){const xs=grp.map(i=>i._x).filter(x=>x!=null);if(xs.length){const cx=(Math.min(...xs)+Math.max(...xs))/2+gp*.65;
+      const yy=Math.min(...grp.filter(i=>i.note).map(i=>Math.min(Y(Math.max(...i.heads.map(h=>h.diat))),i.up?Y(Math.max(...i.heads.map(h=>h.diat)))-gp*3.5:1e9)),top)-gp*.9;
+      g.fillStyle=ink;g.font=`italic 700 ${Math.round(gp*1.3)}px Georgia,serif`;g.textAlign='center';g.fillText('3',cx,Math.min(yy,top-gp*.6));g.textAlign='left'}}grp=[];acc=0};
+    for(const it of L.items){if(!inL(it.s)||!isTri(it.v)){fl();continue}if(!grp.length)acc=0;grp.push(it);acc+=it.v;if(acc>=bv(it.v)*2-1e-3)fl()}fl()}
   // dinamiche e forcelle sotto
   if(tr.ch!==9){
     const dset=[];
