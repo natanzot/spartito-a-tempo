@@ -239,7 +239,7 @@ function parseMscx(xml){
   const parts=kids(sc,'Part').map(p=>{
     const ins=p.querySelector('Instrument'),drum=p.querySelector('StaffType')?.getAttribute('group')==='percussion'||!!ins?.querySelector('useDrumset');
     const cl=(p.querySelector('Staff > defaultConcertClef')||p.querySelector('Staff > defaultClef')||ins?.querySelector('concertClef')||ins?.querySelector('clef'))?.textContent||'';
-    return {name:(ins?.querySelector('longName')?.textContent||txt(p,'trackName')||'Parte').replace(/<[^>]*>/g,'').trim(),drum,clef:/^F/.test(cl)?'F':/^G/.test(cl)?'G':/trombone|tuba|sousaphone|euphonium|baritone|bassoon|bass\b/i.test(ins?.querySelector('instrumentId')?.textContent||'')?'F':'',staves:kids(p,'Staff').length||1}});
+    return {name:(ins?.querySelector('longName')?.textContent||txt(p,'trackName')||'Parte').replace(/<[^>]*>/g,'').trim(),drum,clef:/\b(sol|viol|violino)\b/i.test(ins?.querySelector('longName')?.textContent||'')&&!p.querySelector('Staff > defaultClef')?'G':/^F/.test(cl)?'F':/^G/.test(cl)?'G':/trombone|tuba|sousaphone|euphonium|baritone|bassoon|bass\b/i.test(ins?.querySelector('instrumentId')?.textContent||'')?'F':'',staves:kids(p,'Staff').length||1}});
   const staffs=kids(sc,'Staff'),tracks=[],tempos=new Map(),marks={},barl={},rs={},re={},vol={},sigs={};let first=true;let bars=null,ts=null,len=0;
   let si=0;
   for(const part of parts){
@@ -296,7 +296,7 @@ function parseMscx(xml){
   }
   if(!tracks.length)throw new Error('Nella partitura non ci sono note');
   // parti doppie (stessa parte riscritta in altra chiave/trasporto): non suonarle due volte
-  const base=x=>x.replace(/\s+(in\s+\S+|viol\.?|violino|sol|\(.*\))$/i,'').toLowerCase();
+  const base=x=>x.replace(/\s+(in\s+\S+|viol\.?|violino|sol|fa|\(.*\))$/i,'').toLowerCase();
   tracks.forEach((t,i)=>{if(tracks.slice(0,i).some(o=>base(o.name)===base(t.name)&&o.notes.length===t.notes.length&&o.notes.every((n,j)=>n.s===t.notes[j].s))){t.play=false;t.name+=' (copia)'}});
   const tm=[...tempos].sort((a,b)=>a[0]-b[0]).map(([beat,bpm])=>({beat,bpm}));
   if(!tm.length)tm.push({beat:0,bpm:120});if(tm[0].beat>0)tm.unshift({beat:0,bpm:tm[0].bpm});
@@ -399,7 +399,8 @@ function load(song,label){
   if(!S.sig)S.sig=S.bars.map(()=>S.ts);
   barSet=new Set(S.bars.map(x=>Math.round(x*1e4)));
   let want='';try{want=localStorage.getItem('part')||''}catch(e){}
-  let pref=want?S.tracks.findIndex(t=>t.name===want):-1;if(pref<0)pref=S.tracks.findIndex(t=>/trombone\s*2/i.test(t.name)&&t.play);
+  const cand=f=>{const c=S.tracks.map((t,i)=>({t,i})).filter(x=>f(x.t));return(c.find(x=>x.t.clef==='F')||c[0]||{i:-1}).i};
+  let pref=want?cand(t=>t.name.replace(/ \(copia\)$/,'')===want.replace(/ \(copia\)$/,'')):-1;if(pref<0)pref=cand(t=>/trombone\s*2\b/i.test(t.name));
   S.show=pref>=0?pref:Math.max(0,S.tracks.findIndex(t=>t.ch!==9));
   $('song').textContent=label||song.title;
   $('to').value=S.bars.length;$('from').value=1;
@@ -896,7 +897,7 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
   const {ink,mute,red,brass,pos}=col,Y=d=>midY-(d-L.mid)*gp/2,top=Y(L.mid+4),bot=Y(L.mid-4);
   const tr=S.tracks[S.show],sl=$('slide').checked&&tr.ch!==9,nn=$('names').checked,vb=S.vbeat;
   const inL=t=>t>=b0-1e-6&&t<b1-1e-6;
-  let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0))}
+  let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0)-(!it.up&&it.art?.some(a=>a!=='marc'&&a!=='ferm')?gp*1.3:0))}
   const posY=Math.min(top-gp*1.5,hi-gp*.9),numY=posY-gp*(sl?2.2:0),nameY=bot+gp*2.6,dynY=bot+gp*(nn?4.4:3.0);
   g.fillStyle=ink;for(let i=-2;i<=2;i++)g.fillRect(xL,midY+i*gp-gp*.055,xR-xL,gp*.11);
   // stanghette, numeri di battuta, lettere di prova
