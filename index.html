@@ -49,6 +49,7 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 #tlog{flex:1;font:700 18px/1.6 Figtree,system-ui;white-space:pre-wrap;margin:8px 0;overflow:hidden}
 #phead{display:flex;align-items:center;justify-content:space-between;font-size:20px;padding-bottom:8px}
 #plist{overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;align-content:start}
+#plist .pnm{display:flex;flex-direction:column;gap:6px}#plist .vs{display:flex;gap:6px;flex-wrap:wrap}#plist .vs span{font-size:14px;font-weight:700;padding:6px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}#plist .vs span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #plist button{min-height:72px;font-size:24px;font-weight:800;justify-content:flex-start;text-align:start}
 #plist button.hl{background:var(--red);border-color:var(--red);color:#fff}
 #pf{display:flex;gap:8px}#pf button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -522,7 +523,7 @@ landQ.addEventListener('change',applyStage);document.addEventListener('fullscree
 $('pick2').onclick=()=>openPicker();
 $('pf').addEventListener('click',e=>{const f=e.target.dataset.f;if(!f)return;pf=f;pk=0;renderPicker()});
 $('pclose').onclick=closePicker;$('pfull').onclick=()=>$('full').click();
-$('plist').addEventListener('click',e=>{const i=e.target.closest('[data-pick]')?.dataset.pick;if(i!=null)choosePick(+i)});
+$('plist').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const i=+b.dataset.pick,v=e.target.closest('[data-ver]')?.dataset.ver;if(v!=null)localStorage.setItem('ver:'+SL.items[i].id,v);choosePick(i)});
 // pannelli a tutto schermo; il tasto Indietro di Android chiude l'ultimo aperto
 const OV=[],CLOSE={};
 function ovOpen(n){if(OV.includes(n))return;OV.push(n);history.pushState({ov:OV.length},'')}
@@ -902,7 +903,7 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
   const {ink,mute,red,brass,pos}=col,Y=d=>midY-(d-L.mid)*gp/2,top=Y(L.mid+4),bot=Y(L.mid-4);
   const tr=S.tracks[S.show],sl=$('slide').checked&&tr.ch!==9,nn=$('names').checked,vb=S.vbeat;
   const inL=t=>t>=b0-1e-6&&t<b1-1e-6;
-  let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0)-(!it.up&&it.art?.some(a=>a!=='marc'&&a!=='ferm')?gp*1.3:0)-(isTri(it.v)?gp*1.5:0))}
+  let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0)-(!it.up&&it.art?.some(a=>a!=='marc'&&a!=='ferm')?gp*1.3:0)-(isTri(it.v)?gp*1.5:0)-(new Set(it.heads.map(h=>h.p)).size-1)*gp*1.45)}
   const posY=Math.min(top-gp*1.5,hi-gp*.9),numY=posY-gp*(sl?2.2:0),nameY=bot+gp*2.6,dynY=bot+gp*(nn?4.4:3.0);
   g.fillStyle=ink;for(let i=-2;i<=2;i++)g.fillRect(xL,midY+i*gp-gp*.055,xR-xL,gp*.11);
   // stanghette, numeri di battuta, lettere di prova
@@ -960,7 +961,9 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
         else{glyph(it.up?cp[1]:cp[0],x+gp*.35,ya,gp,c);ya+=it.up?gp*.9:-gp*.9}}}
     // posizione (e nome) sotto il rigo, tutte sulla stessa riga
     if(!it.cont&&(sl||nn)){g.textBaseline='alphabetic';g.textAlign='center';const cx=x+hw/2;
-      if(sl){const p=slidePos(it.heads[0].p);if(p){g.font=`800 ${Math.round(gp*1.9)}px Figtree,system-ui`;g.fillStyle=pos;g.fillText(String(p),cx,posY);if(now){g.fillStyle=red;g.fillRect(cx-gp*.7,posY+gp*.3,gp*1.4,gp*.25)}}}
+      if(sl){ // con più note insieme: una posizione per nota, in colonna, la più alta in cima
+        const ps=[...new Set(it.heads.map(h=>h.p))].sort((a,b)=>a-b).map(slidePos).filter(Boolean),fs=ps.length>1?1.5:1.9;
+        if(ps.length){g.font=`800 ${Math.round(gp*fs)}px Figtree,system-ui`;g.fillStyle=pos;ps.forEach((p,k)=>g.fillText(String(p),cx,posY-k*gp*1.45));if(now){g.fillStyle=red;g.fillRect(cx-gp*.7,posY+gp*.3,gp*1.4,gp*.25)}}}
       if(nn){g.font=`600 ${Math.round(gp*.95)}px Figtree,system-ui`;g.fillStyle=now?red:mute;g.fillText(NAMES[it.heads[0].p%12],cx,Math.max(nameY,Y(Math.min(...ds))+gp*2.2))}
       g.textAlign='left'}
   }
@@ -1105,14 +1108,19 @@ async function initSL(again){
   if(!again&&await bundleSync()){askPin()}
   const all=await new Promise(r=>{try{const q=db.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])}catch(e){r([])}});
   const by=new Map(all.map(x=>[x.id,x]));
-  SL.items=all.map(x=>({id:x.id,name:x.name,json:x.json,num:x.num??null,corteo:!!x.corteo}));sortSL();
+  SL.items=all.map(x=>({id:x.id,name:x.name,json:x.json,num:x.num??null,corteo:!!x.corteo,vers:x.vers||null}));sortSL();
   renderSL();if(SL.items.length)openPicker();
 }
 function openSong(i){
   const it=SL.items[i];if(!it)return;
   if(!it.song)it.song=JSON.parse(it.json);
-  SL.cur=i;load(it.song,it.name);renderSL();
-  $("sinfo2").textContent=it.name;
+  SL.cur=i;load(it.song,it.name);
+  // brani con più versioni (es. una parte con un passaggio in più): si apre l'ultima scelta
+  let lab=it.name;
+  if(it.song.vers){const j=Math.min(+localStorage.getItem('ver:'+it.id)||0,it.song.vers.length-1),v=it.song.vers[j],k=S.tracks.findIndex(t=>t.name===v.track);
+    if(k>=0){S.show=k;renderTracks();draw()}if(j>0)lab+=' · '+v.label}
+  renderSL();
+  $("sinfo2").textContent=lab;
 }
 // elenco brani a tutto schermo: si apre a fine brano o con la doppia pressione
 let pk=null,pf='all'; // indice evidenziato (nell'elenco filtrato) e filtro
@@ -1123,7 +1131,7 @@ function closePicker(){if(!$('picker').hidden)ovClose('picker')}
 function renderPicker(){
   const esc=x=>x.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const l=pickList();if(pk>=l.length)pk=Math.max(0,l.length-1);
-  $('plist').innerHTML=l.length?l.map((x,k)=>`<button data-pick="${x.i}" class="${k===pk?'hl':''}">${x.it.num!=null?`<span class="pn">${x.it.num}</span>`:''}${esc(x.it.name)}</button>`).join(''):'<p class="hint">Nessun brano segnato come Corteo: segnali nella pagina Opzioni.</p>';
+  $('plist').innerHTML=l.length?l.map((x,k)=>{const vj=+localStorage.getItem('ver:'+x.it.id)||0;return`<button data-pick="${x.i}" class="${k===pk?'hl':''}">${x.it.num!=null?`<span class="pn">${x.it.num}</span>`:''}${x.it.vers?`<span class="pnm">${esc(x.it.name)}<span class="vs">${x.it.vers.map((v,j)=>`<span data-ver="${j}" class="${j===vj?'on':''}">${esc(v)}</span>`).join('')}</span></span>`:esc(x.it.name)}</button>`}).join(''):'<p class="hint">Nessun brano segnato come Corteo: segnali nella pagina Opzioni.</p>';
   for(const b of document.querySelectorAll('#pf button'))b.classList.toggle('on',b.dataset.f===pf);
   $('plist').children[pk]?.scrollIntoView({block:'nearest'});
 }
