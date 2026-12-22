@@ -191,7 +191,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
 <h2>Opzioni</h2>
 <div class="bar">
   <label class="chk"><input type="checkbox" id="metro" checked> Metronomo</label>
-  <label class="chk"><input type="checkbox" id="countin" checked> Battuta di attacco</label>
+  <label class="chk"><input type="checkbox" id="countin"> Battuta di attacco</label>
   <label class="chk"><input type="checkbox" id="slide" checked> Posizioni trombone</label>
   <label class="chk"><input type="checkbox" id="names"> Nomi delle note</label>
   <label class="chk"><input type="checkbox" id="loop"> Ripeti</label>
@@ -557,6 +557,8 @@ $('setup').onclick=()=>{renderQuick();$('quick').hidden=false;ovOpen('quick')};
 $('qclose').onclick=()=>ovClose('quick');
 $('qslow').onclick=()=>{$('slower').click();renderQuick()};$('qfast').onclick=()=>{$('faster').click();renderQuick()};
 $('qmetro').onclick=()=>flip('metro');$('qcount').onclick=()=>flip('countin');
+// battuta d'attacco: spenta di default (Suona parte subito), si ricorda la scelta
+$('countin').checked=localStorage.getItem('countin2')==='1';$('countin').addEventListener('change',()=>localStorage.setItem('countin2',$('countin').checked?'1':'0'));
 let volMem=70;$('qsound').onclick=()=>{const v=$('vol');if(+v.value>0){volMem=+v.value;v.value=0}else v.value=volMem||70;v.dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
 $('qrows').onclick=()=>{$('rows').value=$('rows').value==='2'?'1':'2';$('rows').dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
 $('qtest').onclick=()=>$('testbtn').click();
