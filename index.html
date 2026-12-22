@@ -951,8 +951,30 @@ function putSong(it){try{db?.transaction('songs','readwrite').objectStore('songs
 function delSong(id){try{db?.transaction('songs','readwrite').objectStore('songs').delete(id)}catch(e){}}
 function saveOrder(){}
 function sortSL(){const c=SL.items[SL.cur];SL.items.sort((a,b)=>(a.num??1e9)-(b.num??1e9)||a.name.localeCompare(b.name,'it',{sensitivity:'base'}));SL.cur=c?SL.items.indexOf(c):-1}
+// brani della banda: sul sito solo cifrati (brani.bin); la chiave arriva una volta col link personale (#k=...) e resta sul telefono
+async function bundleSync(){
+  try{
+    const m=location.hash.match(/k=([A-Za-z0-9_-]{43})/);
+    if(m){localStorage.setItem('bk',m[1]);history.replaceState(null,'',location.pathname+location.search)}
+    const k=localStorage.getItem('bk');if(!k||!db)return;
+    const r=await fetch('brani.bin',{cache:'no-cache'});if(!r.ok)return;
+    const buf=new Uint8Array(await r.arrayBuffer());
+    const raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+    const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+    const txt=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    const B=JSON.parse(txt);if(localStorage.getItem('bv')===B.v)return;
+    const st=db.transaction('songs','readwrite').objectStore('songs');
+    for(const id of JSON.parse(localStorage.getItem('bids')||'[]'))if(!B.songs.some(x=>x.id===id))st.delete(id);
+    for(const x of B.songs)st.put(x);
+    await new Promise(r=>{st.transaction.oncomplete=r;st.transaction.onerror=r});
+    localStorage.setItem('bv',B.v);localStorage.setItem('bids',JSON.stringify(B.songs.map(x=>x.id)));
+  }catch(e){console.warn('brani',e)}
+}
+addEventListener('hashchange',()=>{if(/k=/.test(location.hash))initSL()});
 async function initSL(){
   db=await idb();if(!db){renderSL();return}
+  await bundleSync();
   const all=await new Promise(r=>{try{const q=db.transaction('songs').objectStore('songs').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>r([])}catch(e){r([])}});
   const by=new Map(all.map(x=>[x.id,x]));
   SL.items=all.map(x=>({id:x.id,name:x.name,json:x.json,num:x.num??null,corteo:!!x.corteo}));sortSL();
