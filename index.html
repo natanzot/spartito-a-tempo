@@ -127,6 +127,14 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   </div>
 </div>
 
+<h2>Pedale o clicker Bluetooth</h2>
+<div class="card">
+  <p>Collega al telefono un pedale voltapagina Bluetooth (quelli che fanno da tastiera). <b>Tasto 1</b> (avanti, giù, Pagina giù, Spazio): <b>Batti</b>, cioè attacco da fermo e riallineamento mentre suoni.</p>
+  <label class="chk">Tasto 2 (indietro, su, Pagina su): <select id="key2"><option value="next">+1 battuta</option><option value="prev">−1 battuta</option><option value="late">App indietro (¼ di colpo)</option><option value="early">App avanti (¼ di colpo)</option><option value="play">Suona / pausa</option></select></label>
+  <p id="keyinfo" class="hint">Premi un tasto del pedale per provarlo: qui vedi cosa arriva.</p>
+  <p class="hint">I telecomandi per selfie di solito mandano i tasti del volume, che Chrome non passa alla pagina: con quelli non funziona.</p>
+</div>
+
 <h2>Opzioni</h2>
 <div class="bar">
   <label class="chk"><input type="checkbox" id="metro" checked> Metronomo</label>
@@ -517,6 +525,22 @@ function analyse(frames){
 }
 function stopMic(){if(!mic)return;clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
 $('micbtn').onclick=()=>mic?stopMic():startMic();
+
+// pedale / clicker Bluetooth: arriva come tastiera
+const K1=new Set(['PageDown','ArrowRight','ArrowDown',' ','Enter','MediaTrackNext']),K2=new Set(['PageUp','ArrowLeft','ArrowUp','Backspace','MediaTrackPrevious']);
+try{const v=localStorage.getItem('key2');if(v)$('key2').value=v}catch(e){}
+$('key2').onchange=()=>{try{localStorage.setItem('key2',$('key2').value)}catch(e){}};
+addEventListener('keydown',e=>{
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox'&&e.target.type!=='range')return;
+  const k=e.key,one=K1.has(k),two=K2.has(k);
+  $('keyinfo').textContent='Ultimo tasto ricevuto: '+(k===' '?'Spazio':k)+(one?' → Batti':two?' → '+$('key2').selectedOptions[0].text:' (non usato)');
+  if(!one&&!two)return;
+  e.preventDefault();if(e.repeat)return;
+  document.activeElement?.blur?.();audio();
+  if(one){tapAt(heardNow(e.timeStamp||performance.now()));const b=$('beatdot');b.className='on';setTimeout(()=>b.className='',90);return}
+  const a=$('key2').value;
+  if(a==='play')S.playing?pause():play();else if(a==='next')shiftBeats(barLen());else if(a==='prev')shiftBeats(-barLen());else if(a==='late')shiftBeats(.25);else if(a==='early')shiftBeats(-.25);
+});
 
 
 // ---------- disegno ----------
