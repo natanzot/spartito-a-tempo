@@ -33,6 +33,7 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 .wide{grid-column:span 2}
 #back{display:none}
 #pinbox{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center}#pinbox[hidden]{display:none}#pinin{font-size:32px;width:7em;text-align:center;letter-spacing:.2em;padding:8px}#pinbox button{font-size:20px;padding:10px 22px;margin:6px}
+body.nofs #qfull,body.nofs #pfull,body.nofs #full{display:none!important}
 #quick{position:fixed;inset:0;z-index:22;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));touch-action:manipulation}#quick[hidden]{display:none}
 #qgrid{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;min-height:0}
 .qt{flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:30px;font-weight:800;min-height:0;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);display:flex;text-align:center;padding:4px}
@@ -129,6 +130,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="qcount" class="qt tg"><span>Battuta d'attacco</span><small></small></button>
   <button id="qsound" class="qt tg"><span>Note dell'app</span><small></small></button>
   <button id="qrows" class="qt tg"><span>Righe</span><small></small></button>
+  <button id="qins" class="qt tg on"><span>Strumento</span><small></small></button>
   <button id="qcur" class="qt tg"><span>Cursore</span><small></small></button>
   <button id="qfull" class="qt">⛶<small>Schermo intero</small></button>
   <button id="qinst" class="qt">📲<small>Installa come app</small></button>
@@ -241,7 +243,8 @@ function parseMscx(xml){
   const parts=kids(sc,'Part').map(p=>{
     const ins=p.querySelector('Instrument'),drum=p.querySelector('StaffType')?.getAttribute('group')==='percussion'||!!ins?.querySelector('useDrumset');
     const cl=(p.querySelector('Staff > defaultConcertClef')||p.querySelector('Staff > defaultClef')||ins?.querySelector('concertClef')||ins?.querySelector('clef'))?.textContent||'';
-    return {name:(ins?.querySelector('longName')?.textContent||txt(p,'trackName')||'Parte').replace(/<[^>]*>/g,'').trim(),drum,clef:/\b(sol|viol|violino)\b/i.test(ins?.querySelector('longName')?.textContent||'')&&!p.querySelector('Staff > defaultClef')?'G':/^F/.test(cl)?'F':/^G/.test(cl)?'G':/trombone|tuba|sousaphone|euphonium|baritone|bassoon|bass\b/i.test(ins?.querySelector('instrumentId')?.textContent||'')?'F':'',staves:kids(p,'Staff').length||1}});
+    const tcl=p.querySelector('Staff > defaultTransposingClef')?.textContent||'';
+    return {tc:+(ins?.querySelector('transposeChromatic')?.textContent||0),name:(ins?.querySelector('longName')?.textContent||txt(p,'trackName')||'Parte').replace(/<[^>]*>/g,'').trim(),drum,clef:/^G/.test(tcl)?'G':/^F/.test(tcl)?'F':/\b(sol|viol|violino)\b/i.test(ins?.querySelector('longName')?.textContent||'')&&!p.querySelector('Staff > defaultClef')?'G':/^F/.test(cl)?'F':/^G/.test(cl)?'G':/trombone|tuba|sousaphone|euphonium|baritone|bassoon|bass\b/i.test(ins?.querySelector('instrumentId')?.textContent||'')?'F':'',staves:kids(p,'Staff').length||1}});
   const staffs=kids(sc,'Staff'),tracks=[],tempos=new Map(),marks={},barl={},rs={},re={},vol={},sigs={};let first=true;let bars=null,ts=null,len=0;
   let si=0;
   for(const part of parts){
@@ -294,7 +297,7 @@ function parseMscx(xml){
       }
       if(!bars){bars=mb;len=mStart}first=false;
     }
-    if(notes.length)tracks.push({name:part.name,ch:part.drum?9:0,key:key||0,clef:part.clef,dyn,hp,notes:notes.sort((a,b)=>a.s-b.s),play:true});
+    if(notes.length)tracks.push({name:part.name,ch:part.drum?9:0,key:key||0,clef:part.clef,tc:part.tc||0,dyn,hp,notes:notes.sort((a,b)=>a.s-b.s),play:true});
   }
   if(!tracks.length)throw new Error('Nella partitura non ci sono note');
   // parti doppie (stessa parte riscritta in altra chiave/trasporto): non suonarle due volte
@@ -400,10 +403,13 @@ function load(song,label){
   if(!S.bars){const bl=barLen(),bs=[];for(let x=0;x<S.len;x+=bl)bs.push(x);S.bars=bs}
   if(!S.sig)S.sig=S.bars.map(()=>S.ts);
   barSet=new Set(S.bars.map(x=>Math.round(x*1e4)));
-  let want='';try{want=localStorage.getItem('part')||''}catch(e){}
-  const cand=f=>{const c=S.tracks.map((t,i)=>({t,i})).filter(x=>f(x.t));return(c.find(x=>x.t.clef==='F')||c[0]||{i:-1}).i};
-  let pref=want?cand(t=>t.name.replace(/ \(copia\)$/,'')===want.replace(/ \(copia\)$/,'')):-1;if(pref<0)pref=cand(t=>/trombone\s*2\b/i.test(t.name));
-  S.show=pref>=0?pref:Math.max(0,S.tracks.findIndex(t=>t.ch!==9));
+  // la parte del proprio strumento, uguale per tutti i brani (nomi diversi da file a file)
+  const ins=INSTR.find(x=>x.n===myInstr())||INSTR[0],c=S.tracks.map((t,i)=>({t,i})).filter(x=>ins.re.test(x.t.name)&&!/\+/.test(x.t.name)&&(ins.tc||!/\(copia\)/.test(x.t.name)));
+  let pick=(c.find(x=>x.t.clef===ins.clef)||c[0]);
+  // parte trasposta mancante nel file (es. One Direction): la si ricava dalla parte in Fa
+  if(pick&&ins.tc&&pick.t.clef!==ins.clef){const v={...pick.t,name:pick.t.name+' ('+ (ins.clef==='G'?'violino':'Fa')+')',clef:ins.clef,tc:ins.tc,play:false};delete v._lay;S.tracks.push(v);pick={t:v,i:S.tracks.length-1}}
+  S.missing=pick?null:ins.n;
+  S.show=pick?pick.i:Math.max(0,S.tracks.findIndex(t=>t.ch!==9));
   $('song').textContent=label||song.title;
   $('to').value=S.bars.length;$('from').value=1;
   renderTracks();updateTempoUI();draw();
@@ -419,11 +425,14 @@ const barIndex=b=>{let i=0;for(let k=0;k<S.bars.length;k++){if(S.bars[k]<=b+1e-6
 const baseBpm=b=>{let v=S.tempos[0].bpm;for(const t of S.tempos){if(t.beat<=b+1e-9)v=t.bpm;else break}return v};
 const bpmNow=()=>(S.playing&&S.abpm?S.abpm:baseBpm(Math.max(0,S.beat)))*S.factor;
 
+const INSTR=[{n:'Trombone 2',re:/trombon\w*\s*(tenore\s*)?2\b/i,clef:'F'},{n:'Trombone 1',re:/trombon\w*\s*(tenore\s*)?1\b/i,clef:'F'},{n:'Susafono',re:/susa|sousa|tuba/i,clef:'G',tc:-26},
+  {n:'Tromba 1',re:/(tromba|trumpet)\D*1\b/i,clef:'G'},{n:'Tromba 2',re:/(tromba|trumpet)\D*2\b/i,clef:'G'}];
+const myInstr=()=>localStorage.getItem('instr')||'Trombone 2';
 function renderTracks(){
   const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   $('tracks').innerHTML=S.tracks.length<2?'':'<p class="hint">Parti: scegli quale vedere e quali suonare. Togli la spunta “Suona” alla tua parte per suonarla tu sopra la base.</p>'+S.tracks.map((t,i)=>`<div class="trk"><b>${esc(t.name)}${t.ch===9?' (batteria)':''}</b><label class="chk"><input type="radio" name="show" value="${i}" ${i===S.show?'checked':''}> Vedi</label><label class="chk"><input type="checkbox" data-i="${i}" ${t.play?'checked':''}> Suona</label></div>`).join('');
 }
-$('tracks').addEventListener('change',e=>{const t=e.target;if(t.name==='show'){S.show=+t.value;try{localStorage.setItem('part',S.tracks[S.show].name)}catch(e){}draw()}else if(t.dataset.i)S.tracks[+t.dataset.i].play=t.checked});
+$('tracks').addEventListener('change',e=>{const t=e.target;if(t.name==='show'){S.show=+t.value;S.missing=null;try{localStorage.setItem('part',S.tracks[S.show].name)}catch(e){}draw()}else if(t.dataset.i)S.tracks[+t.dataset.i].play=t.checked});
 
 // ---------- audio ----------
 function audio(){
@@ -516,6 +525,7 @@ function tick(){
 }
 function loop(){if(!S.playing)return;const t=heardNow();S.beat=t<countEnd?anchorB-(countEnd-t)*bpmNow()/60:beatAt(t);draw();raf=requestAnimationFrame(loop)}
 $('play').onclick=$('play2').onclick=()=>S.playing?pause():play();
+if(!document.documentElement.requestFullscreen)document.body.classList.add('nofs');
 $('full').onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen();return}await document.documentElement.requestFullscreen();await screen.orientation?.lock?.('landscape')}catch(e){}};
 // modalità palco: in orizzontale lo spartito riempie lo schermo e i tasti stanno a destra
 let setupMode=false;const landQ=matchMedia('(orientation: landscape) and (max-height: 700px)');
@@ -551,6 +561,7 @@ function renderQuick(){
   tg('qmetro',$('metro').checked,$('metro').checked?'sì':'no');
   tg('qcount',$('countin').checked,$('countin').checked?'sì':'no');
   const v=+$('vol').value>0;tg('qsound',v,v?'sì':'no');
+  tg('qins',true,myInstr());
   {const c=CUR();tg('qcur',c!=='none',{soft:'delicato',strong:'evidente',none:'nessuno'}[c])}
   tg('qrows',$('rows').value==='2',$('rows').value==='2'?'due':'scorre');
   $('qinst').hidden=installed();
@@ -564,6 +575,7 @@ $('qmetro').onclick=()=>flip('metro');$('qcount').onclick=()=>flip('countin');
 $('countin').checked=localStorage.getItem('countin2')==='1';$('countin').addEventListener('change',()=>localStorage.setItem('countin2',$('countin').checked?'1':'0'));
 let volMem=70;$('qsound').onclick=()=>{const v=$('vol');if(+v.value>0){volMem=+v.value;v.value=0}else v.value=volMem||70;v.dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
 $('qrows').onclick=()=>{$('rows').value=$('rows').value==='2'?'1':'2';$('rows').dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
+$('qins').onclick=()=>{const k=INSTR.findIndex(x=>x.n===myInstr());localStorage.setItem('instr',INSTR[(k+1)%INSTR.length].n);if(SL.cur>=0)openSong(SL.cur);else draw();renderQuick();renderPicker()};
 $('qcur').onclick=()=>{const o=['soft','strong','none'],c=CUR();localStorage.setItem('cursor',o[(o.indexOf(c)+1)%3]);renderQuick();draw()};
 $('qtest').onclick=()=>$('testbtn').click();
 $('qall').onclick=()=>{$('quick').hidden=true;OV.splice(OV.indexOf('quick'),1);setupMode=true;applyStage();scrollTo(0,0);OV.push('setup')};
@@ -572,7 +584,10 @@ let instEv=null;const installed=()=>matchMedia('(display-mode: fullscreen),(disp
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('pinst').hidden=installed()});
 addEventListener('appinstalled',()=>{instEv=null;$('pinst').hidden=true;renderQuick()});
 async function doInstall(){if(instEv){instEv.prompt();await instEv.userChoice;instEv=null;$('pinst').hidden=true}else alertInst()}
-function alertInst(){$('qinst').querySelector('small').textContent='Menu ⋮ di Chrome → «Installa app» o «Aggiungi a schermata Home»'}
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const instHint=()=>isIOS?'In Safari: tasto Condividi ⬆︎ → «Aggiungi alla schermata Home»':'Menu ⋮ di Chrome → «Installa app» o «Aggiungi a schermata Home»';
+function alertInst(){$('qinst').querySelector('small').textContent=instHint();$('pinst').textContent=instHint()}
+if(isIOS&&!installed())$('pinst').hidden=false;
 $('qinst').onclick=doInstall;$('qfull').onclick=()=>$('full').click();$('pinst').onclick=doInstall;
 $('mic2').onclick=()=>$('micbtn').click();
 for(const[a,b]of[['barm2','barm'],['barp2','barp'],['slow2','slower'],['fast2','faster']])$(a).onclick=()=>$(b).click();
@@ -632,7 +647,7 @@ let mic=null;
 let micBusy=false;const micLbl=t=>{$('mic2').querySelector('small').textContent=t};
 async function startMic(){
   if(mic||micBusy)return;micBusy=true;audio();
-  if(!navigator.mediaDevices?.getUserMedia){$('micmsg').textContent='Questo browser non dà accesso al microfono. Apri l\'app da natanzot.github.io in Chrome.';return}
+  if(!navigator.mediaDevices?.getUserMedia){$('micmsg').textContent='Questo browser non dà accesso al microfono. Apri l\'app da natanzot.github.io in Chrome o Safari.';return}
   try{
     const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const src=ctx.createMediaStreamSource(st),an=ctx.createAnalyser();
@@ -830,15 +845,16 @@ const XHEAD=new Set([42,44,46,49,51,52,53,55,57,54]);
 function keyAlt(key,l){return key<0?(FORD.slice(0,-key).includes(l)?-1:0):(SORD.slice(0,key).includes(l)?1:0)}
 function layout(tr){
   if(tr._lay)return tr._lay;
-  const key=tr.ch===9?0:(tr.key||0),drum=tr.ch===9,items=[];
-  const avg=tr.notes.reduce((a,n)=>a+n.p,0)/tr.notes.length;
+  // strumenti traspositori (es. susafono in Si♭ in chiave di violino): si scrive la nota trasposta
+  const T=tr.ch===9?0:-(tr.tc||0),ksh=(((T%12)+12)*7)%12,key0=tr.ch===9?0:(tr.key||0),k1=key0+(ksh>6?ksh-12:ksh),key=k1>7?k1-12:k1<-7?k1+12:k1,drum=tr.ch===9,items=[];
+  const avg=tr.notes.reduce((a,n)=>a+n.p,0)/tr.notes.length+(tr.ch===9?0:-(tr.tc||0));
   const clef=drum?'perc':tr.clef||(avg<57?'F':'G'),mid=clef==='F'?22:34;
   // accordi
   const ch=new Map();for(const n of tr.notes){const k=Math.round(n.s*1e3);if(!ch.has(k))ch.set(k,[]);ch.get(k).push(n)}
   const bars=S.bars,barEnd=b=>{for(const x of bars)if(x>b+1e-4)return x;return Math.max(S.len,b+barLen())};
   for(const ns of ch.values()){
     const s=ns[0].s,w=Math.max(...ns.map(n=>n.w??Math.max(.25,Math.round(n.d*4)/4)));
-    const heads=ns.map(n=>{if(drum)return{p:n.p,diat:DRUM[n.p]??35,x:XHEAD.has(n.p)};const pc=n.p%12,[l,a]=(key<0?FL:SH)[pc];return{p:n.p,l,a,diat:(Math.floor(n.p/12)-1)*7+l}});
+    const heads=ns.map(n=>{if(drum)return{p:n.p,diat:DRUM[n.p]??35,x:XHEAD.has(n.p)};const q=n.p+T,pc=q%12,[l,a]=(key<0?FL:SH)[pc];return{p:n.p,q,l,a,diat:(Math.floor(q/12)-1)*7+l}});
     let cur=s,end=s+w,first=true;
     while(cur<end-1e-3){const be=barEnd(cur);for(const v of splitDur(Math.min(end,be)-cur)){
       items.push({s:cur,v,heads,tieNext:cur+v<end-1e-3,cont:!first,note:true,art:first?ns.find(n=>n.a)?.a:null});first=false;cur+=v}}
@@ -904,7 +920,7 @@ function drawHeader(L,gp,midY,Y,clefW,bg,ink,full){
 }
 function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
   const {ink,mute,red,brass,pos}=col,Y=d=>midY-(d-L.mid)*gp/2,top=Y(L.mid+4),bot=Y(L.mid-4);
-  const tr=S.tracks[S.show],sl=$('slide').checked&&tr.ch!==9,nn=$('names').checked,vb=S.vbeat;
+  const tr=S.tracks[S.show],sl=$('slide').checked&&tr.ch!==9&&/trombon/i.test(tr.name),nn=$('names').checked,vb=S.vbeat;
   const inL=t=>t>=b0-1e-6&&t<b1-1e-6;
   let hi=top;for(const it of L.items){if(!it.note||!inL(it.s))continue;const m=Math.max(...it.heads.map(h=>h.diat));hi=Math.min(hi,Y(m)-(it.up?gp*3.5:0)-(it.art?.some(a=>a==='marc'||a==='ferm')?gp*1.4:0)-(!it.up&&it.art?.some(a=>a!=='marc'&&a!=='ferm')?gp*1.3:0)-(isTri(it.v)?gp*1.5:0)-(new Set(it.heads.map(h=>h.p)).size-1)*gp*1.45)}
   const posY=Math.min(top-gp*1.5,hi-gp*.9),numY=posY-gp*(sl?2.2:0),nameY=bot+gp*2.6,dynY=bot+gp*(nn?4.4:3.0);
@@ -965,9 +981,9 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
     // posizione (e nome) sotto il rigo, tutte sulla stessa riga
     if(!it.cont&&(sl||nn)){g.textBaseline='alphabetic';g.textAlign='center';const cx=x+hw/2;
       if(sl){ // con più note insieme: una posizione per nota, in colonna, la più alta in cima
-        const ps=[...new Set(it.heads.map(h=>h.p))].sort((a,b)=>a-b).map(slidePos).filter(Boolean),fs=ps.length>1?1.5:1.9;
+        const ps=[...new Set(it.heads.map(h=>h.q??h.p))].sort((a,b)=>a-b).map(slidePos).filter(Boolean),fs=ps.length>1?1.5:1.9;
         if(ps.length){g.font=`800 ${Math.round(gp*fs)}px Figtree,system-ui`;g.fillStyle=pos;ps.forEach((p,k)=>g.fillText(String(p),cx,posY-k*gp*1.45));if(now){g.fillStyle=red;g.fillRect(cx-gp*.7,posY+gp*.3,gp*1.4,gp*.25)}}}
-      if(nn){g.font=`600 ${Math.round(gp*.95)}px Figtree,system-ui`;g.fillStyle=now?red:mute;g.fillText(NAMES[it.heads[0].p%12],cx,Math.max(nameY,Y(Math.min(...ds))+gp*2.2))}
+      if(nn){g.font=`600 ${Math.round(gp*.95)}px Figtree,system-ui`;g.fillStyle=now?red:mute;g.fillText(NAMES[(it.heads[0].q??it.heads[0].p)%12],cx,Math.max(nameY,Y(Math.min(...ds))+gp*2.2))}
       g.textAlign='left'}
   }
   // numero «3» sopra le terzine
@@ -1009,7 +1025,8 @@ function drawStaff(){
   const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
-  const tr=S.tracks[S.show];if(!tr){g.fillStyle=css('--mute');g.font='600 17px Figtree,system-ui';g.textAlign='center';g.fillText('Tocca “Aggiungi brani” e scegli i file .mscz o MIDI',w/2,h/2);g.textAlign='left';return}
+  const tr=S.tracks[S.show];if(S.missing){g.fillStyle=css('--ink');g.font='700 20px Figtree,system-ui';g.textAlign='center';g.fillText(`In questo brano non c'è la parte di ${S.missing}`,w/2,h/2-8);g.fillStyle=css('--mute');g.font='600 15px Figtree,system-ui';g.fillText('Puoi suonare lo stesso: l\'app va a tempo. Cambia strumento in ⚙ Opzioni.',w/2,h/2+18);g.textAlign='left';$('pos').textContent='Battuta '+barNo(barIndex(Math.max(0,S.beat)));return}
+  if(!tr){g.fillStyle=css('--mute');g.font='600 17px Figtree,system-ui';g.textAlign='center';g.fillText('Tocca “Aggiungi brani” e scegli i file .mscz o MIDI',w/2,h/2);g.textAlign='left';return}
   const L=layout(tr),col={ink:css('--ink'),mute:css('--mute'),red:'#1a73e8',pos:'#e0221b',brass:css('--brass')},bg=css('--roll');
   const vb=S.vbeat=S.beat,z=+$('zoom').value||1,sp=spacing(L,z);
   if($('rows').value==='2'){
@@ -1123,7 +1140,7 @@ function openSong(i){
   SL.cur=i;load(it.song,it.name);
   // brani con più versioni (es. una parte con un passaggio in più): si apre l'ultima scelta
   let lab=it.name;
-  if(it.song.vers){const j=Math.min(+localStorage.getItem('ver:'+it.id)||0,it.song.vers.length-1),v=it.song.vers[j],k=S.tracks.findIndex(t=>t.name===v.track);
+  if(it.song.vers&&myInstr()==='Trombone 2'&&!S.missing){const j=Math.min(+localStorage.getItem('ver:'+it.id)||0,it.song.vers.length-1),v=it.song.vers[j],k=S.tracks.findIndex(t=>t.name===v.track);
     if(k>=0){S.show=k;renderTracks();draw()}if(j>0)lab+=' · '+v.label}
   renderSL();
   $("sinfo2").textContent=lab;
@@ -1137,7 +1154,7 @@ function closePicker(){if(!$('picker').hidden)ovClose('picker')}
 function renderPicker(){
   const esc=x=>x.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const l=pickList();if(pk>=l.length)pk=Math.max(0,l.length-1);
-  $('plist').innerHTML=l.length?l.map((x,k)=>{const vj=+localStorage.getItem('ver:'+x.it.id)||0;return`<button data-pick="${x.i}" class="${k===pk?'hl':''}">${x.it.num!=null?`<span class="pn">${x.it.num}</span>`:''}${x.it.vers?`<span class="pnm">${esc(x.it.name)}<span class="vs">${x.it.vers.map((v,j)=>`<span data-ver="${j}" class="${j===vj?'on':''}">${esc(v)}</span>`).join('')}</span></span>`:esc(x.it.name)}</button>`}).join(''):'<p class="hint">Nessun brano segnato come Corteo: segnali nella pagina Opzioni.</p>';
+  $('plist').innerHTML=l.length?l.map((x,k)=>{const vj=+localStorage.getItem('ver:'+x.it.id)||0;return`<button data-pick="${x.i}" class="${k===pk?'hl':''}">${x.it.num!=null?`<span class="pn">${x.it.num}</span>`:''}${x.it.vers&&myInstr()==='Trombone 2'?`<span class="pnm">${esc(x.it.name)}<span class="vs">${x.it.vers.map((v,j)=>`<span data-ver="${j}" class="${j===vj?'on':''}">${esc(v)}</span>`).join('')}</span></span>`:esc(x.it.name)}</button>`}).join(''):'<p class="hint">Nessun brano segnato come Corteo: segnali nella pagina Opzioni.</p>';
   for(const b of document.querySelectorAll('#pf button'))b.classList.toggle('on',b.dataset.f===pf);
   $('plist').children[pk]?.scrollIntoView({block:'nearest'});
 }
