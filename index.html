@@ -237,20 +237,21 @@ function parseMscx(xml){
     const notes=[],dyn=[],hp=[];let key=null;
     for(let k=0;k<part.staves;k++){
       const st=staffs[si++];if(!st)break;
-      let mStart=0;const mb=[],open={};
+      let mStart=0,cur=4;const mb=[],open={};
       for(const m of kids(st,'Measure')){
+        if(kids(m,'multiMeasureRest').length)continue; // riassunto delle pause: le battute vere seguono già nel file
         mb.push(mStart);const mi=mb.length-1;
         if(first){if(kids(m,'startRepeat').length)rs[mi]=1;const er=kids(m,'endRepeat')[0];if(er)re[mi]=+er.textContent||2}
-        let mLen=m.getAttribute('len')?frac(m.getAttribute('len')):null,maxEnd=0;
+        let mLen=m.getAttribute('len')?frac(m.getAttribute('len')):null;
         kids(m,'voice').forEach((v,vi)=>{
           let t=0,tup=[],vel=80;
           for(const e of v.children){
             const tag=e.tagName;
             if(tag==='KeySig'){if(key==null){const c=txt(e,'concertKey')??txt(e,'accidental');key=+c||0}}
-            else if(tag==='TimeSig'){const n=+txt(e,'sigN'),dd=+txt(e,'sigD');if(!ts)ts=[n,dd];if(mLen==null)mLen=n*4/dd;if(first)sigs[mi]=[n,dd]}
+            else if(tag==='TimeSig'){const n=+txt(e,'sigN'),dd=+txt(e,'sigD');if(!ts)ts=[n,dd];cur=n*4/dd;if(first)sigs[mi]=[n,dd]}
             else if(tag==='location'){t+=frac(txt(e,'fractions'))}
             else if(tag==='Tempo'){const b=+txt(e,'tempo');if(b)tempos.set(Math.round((mStart+t)*1e4)/1e4,b*60)}
-            else if(tag==='Dynamic'){const x=+txt(e,'velocity');if(x)vel=x;if(k===0)dyn.push({s:mStart+t,t:txt(e,'subtype')||''})}
+            else if(tag==='Dynamic'){const x=+txt(e,'velocity');if(x)vel=x;if(k===0&&txt(e,'visible')!=='0')dyn.push({s:mStart+t,t:txt(e,'subtype')||''})}
             else if(tag==='Spanner'&&e.getAttribute('type')==='HairPin'){const h=kids(e,'HairPin')[0],nx=kids(e,'next')[0];if(h&&nx&&k===0){const loc=nx.querySelector('location');hp.push({mi,o:t,s:mStart+t,nm:+(loc?.querySelector('measures')?.textContent||0),fr:frac(loc?.querySelector('fractions')?.textContent),c:+(txt(h,'subtype')||0)})}}
             else if(tag==='Spanner'&&e.getAttribute('type')==='Volta'&&first){const v=kids(e,'Volta')[0],nx=kids(e,'next')[0];if(v&&nx){const n=+(nx.querySelector('measures')?.textContent||1),en=(txt(v,'endings')||'1').split(/[ ,]+/).map(Number).filter(Boolean);for(let j=0;j<Math.max(1,n);j++)vol[mi+j]=en}}
             else if(tag==='RehearsalMark'){const x=txt(e,'text');if(x&&!(mi in marks))marks[mi]=x.replace(/<[^>]*>/g,'')}
@@ -264,7 +265,7 @@ function parseMscx(xml){
               if(tag==='Chord'){
                 const arts=[...e.querySelectorAll(':scope > Articulation > subtype')].map(s=>s.textContent);
                 const stacc=arts.some(s=>/staccat/i.test(s));
-                const art=arts.map(a=>/accent/i.test(a)?'acc':/marcato/i.test(a)?'marc':/staccatissimo/i.test(a)?'stcs':/staccat/i.test(a)?'stac':/tenuto/i.test(a)?'ten':/fermata/i.test(a)?'ferm':null).filter(Boolean);
+                const art=[...new Set(arts.flatMap(a=>[/staccatissimo/i.test(a)?'stcs':/staccat/i.test(a)?'stac':/tenuto/i.test(a)?'ten':null,/accent/i.test(a)?'acc':/marcato/i.test(a)?'marc':/fermata/i.test(a)?'ferm':null]).filter(Boolean))]; // articAccentStaccato = punto e accento
                 for(const nEl of kids(e,'Note')){
                   const p=+txt(nEl,'pitch'),sp=kids(nEl,'Spanner').filter(s=>s.getAttribute('type')==='Tie'),start=mStart+t;
                   const hasNext=sp.some(s=>kids(s,'next').length),hasPrev=sp.some(s=>kids(s,'prev').length);
@@ -277,9 +278,8 @@ function parseMscx(xml){
               t+=dur;
             }
           }
-          maxEnd=Math.max(maxEnd,t);
         });
-        mStart+=mLen??(maxEnd||4);
+        mStart+=mLen??cur; // durata dal metro: in fondo alla battuta possono esserci spostamenti per dinamiche e forcelle
       }
       if(!bars){bars=mb;len=mStart}first=false;
     }
