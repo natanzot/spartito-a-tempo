@@ -44,7 +44,8 @@ body.nofs #qfull,body.nofs #pfull,body.nofs #full{display:none!important}
 @media (orientation:portrait){.qr{grid-template-columns:1fr}}
 .qback{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important;font-size:18px;min-height:52px}
 
-#goto{position:fixed;inset:0;z-index:22;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,var(--sar)) 8px max(12px,var(--sal))}#goto[hidden]{display:none}
+#recs{position:fixed;inset:0;z-index:23;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,var(--sar)) 8px max(12px,var(--sal));overflow:auto}#rlist .trk{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#rlist .trk b{flex:1}#mic2.rec{box-shadow:inset 0 0 0 3px var(--red)}.qr{padding:2px 0}
+#goto{position:fixed;inset:0;z-index:22;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,var(--sar)) 8px max(12px,var(--sal))}#goto[hidden],#recs[hidden]{display:none}
 #ggrid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:minmax(64px,1fr);gap:8px;min-height:0;overflow:auto}
 #ggrid .qt{font-size:34px}#ggrid .qt.st{font-size:22px}
 #picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:10px max(12px,var(--sar)) 10px max(12px,var(--sal))}
@@ -60,7 +61,7 @@ body.nofs #qfull,body.nofs #pfull,body.nofs #full{display:none!important}
 .pn{display:inline-block;min-width:1.8em;color:var(--mute);font-weight:600}#plist button.hl .pn{color:#fff}
 .trk input[type=number]{width:4em}
 body.stage{overflow:hidden;height:100dvh}
-body.stage header,body.stage main>*:not(#rollwrap):not(#picker):not(#tester):not(#pinbox):not(#quick):not(#goto){display:none}
+body.stage header,body.stage main>*:not(#rollwrap):not(#picker):not(#tester):not(#pinbox):not(#quick):not(#goto):not(#recs){display:none}
 body.stage main{padding:0;max-width:none}
 body.stage #rollwrap{position:fixed;inset:0;margin:0;border:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:env(safe-area-inset-top) var(--sar) env(safe-area-inset-bottom) var(--sal)}
 body.stage canvas{height:100%;min-height:0}
@@ -130,11 +131,13 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <div class="qr"><div class="ql">Strumento<small>la parte da leggere, per tutti i brani</small></div><div class="qc" id="qc-ins"></div></div>
   <div class="qr"><div class="ql">Velocità<small>di questo brano</small></div><div class="qc"><button id="qslow">− più lento</button><b id="qbpm"></b><button id="qfast">+ più veloce</button><button id="qorig">originale</button></div></div>
   <div class="qr"><div class="ql">Segui la banda<small>il microfono tiene il tempo della banda</small></div><div class="qc"><span id="qc-mic" class="qc"></span><span class="ql2">Metronomo</span><span id="qc-met" class="qc"></span></div></div>
+  <div class="qr"><div class="ql">Registra la prova<small>audio + cosa fa l'app, per mettere a punto Segui</small></div><div class="qc"><span id="qc-rec" class="qc"></span><button id="qrecs">📤 Registrazioni</button></div></div>
   <div class="qr"><div class="ql">Cursore<small>come vedi dove è arrivata l'app</small></div><div class="qc" id="qc-cur"></div></div>
 </div>
 <div id="qfoot"><button id="qall">⚙ Avanzate</button><button id="qtest">🔍 Prova l'anello</button><button id="qinst">📲 Installa come app</button><button id="qfull">⛶ Schermo intero</button></div>
 <p id="qhint" class="hint" hidden></p>
 </div>
+<div id="recs" hidden><div id="phead"><b>Registrazioni della prova</b><button id="rclose" class="qback">🎺 Torna allo spartito</button></div><div id="rlist"></div><p class="hint" style="margin:6px 0 0">Restano solo sul telefono finché non le invii. Tocca «Invia» e scegli Claude (o WhatsApp, Drive…): arrivano l'audio e un file con quello che faceva l'app.</p></div>
 <div id="goto" hidden><div id="phead"><b>Riparti da</b><button id="gclose" class="qback">🎺 Torna allo spartito</button></div><div id="ggrid"></div><p class="hint" style="margin:6px 0 0">Oppure scorri lo spartito col dito e tocca la battuta da cui ripartire.</p></div>
 <div id="pinbox" hidden><div><b>Brani della banda</b><p>Inserisci il PIN (una volta sola su questo telefono)</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p id="pinmsg"></p><button id="pinok">Apri</button> <button id="pinno">Più tardi</button></div></div>
 <div id="picker" hidden><div id="phead"><b>Scegli il brano</b><span id="pf"><button data-f="all" class="on">Tutti</button><button data-f="corteo">Corteo</button></span><button id="pinst" hidden>📲 Installa</button><button id="pfull" aria-label="Schermo intero">⛶</button><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
@@ -404,7 +407,7 @@ const barLen=()=>S.ts[0]*4/S.ts[1];
 const sigAt=b=>S.sig?.[barIndex(Math.max(0,b))]||S.ts;
 const unitOf=([n,d])=>d===8&&n%3===0?1.5:4/d; // il "battito" che si conta: in 6/8, 12/8 è la semiminima puntata
 const unitAt=b=>unitOf(sigAt(b));
-function jumpBar(d){const k=barIndex(Math.max(0,S.playing?beatAt(heardNow()):S.beat)),t=Math.max(0,Math.min(S.bars.length-1,k+d));shiftBeats(S.bars[t]-S.bars[k])}
+function jumpBar(d){recLog('battuta',{d});const k=barIndex(Math.max(0,S.playing?beatAt(heardNow()):S.beat)),t=Math.max(0,Math.min(S.bars.length-1,k+d));shiftBeats(S.bars[t]-S.bars[k])}
 let barSet=new Set();
 const isBar=b=>barSet.has(Math.round(b*1e4));
 const barIndex=b=>{let i=0;for(let k=0;k<S.bars.length;k++){if(S.bars[k]<=b+1e-6)i=k;else break}return i};
@@ -463,7 +466,7 @@ const beatAt=t=>anchorB+(t-anchorT)*bpmNow()/60;
 const timeAt=b=>anchorT+(b-anchorB)*60/bpmNow();
 function reanchor(){const t=ctx.currentTime;anchorB=beatAt(t);anchorT=t}
 function setFactor(f,fromMic){
-  f=Math.min(2.5,Math.max(.25,f));if(!fromMic&&micRun)micRun.f0=f;
+  f=Math.min(2.5,Math.max(.25,f));if(!fromMic&&micRun)micRun.f0=f;if(!fromMic)recLog('velocita',{f:+f.toFixed(4)});
   if(S.playing&&ctx){const t=ctx.currentTime;anchorB=beatAt(t);anchorT=t}
   S.factor=f;updateTempoUI();
 }
@@ -488,11 +491,11 @@ function play(o={}){
   // battuta d'attacco: clic prima dell'inizio
   const t0=ctx.currentTime+.08;
   for(let i=0;i<ci;i++)click(t0+i*bt,i===0); // l'attacco si sente sempre, anche col microfono acceso
-  anchorT=t0+ci*bt}anchorB=S.beat;countEnd=anchorT;sched=S.beat;S.abpm=baseBpm(S.beat);micRun={t0:anchorT,f0:S.factor};
+  anchorT=t0+ci*bt}anchorB=S.beat;countEnd=anchorT;sched=S.beat;S.abpm=baseBpm(S.beat);micRun={t0:anchorT,f0:S.factor};recLog('suona',{beat:+S.beat.toFixed(3),factor:+S.factor.toFixed(4),anchorT:+anchorT.toFixed(3),hn:+heardNow().toFixed(3)});
   timer=setInterval(tick,25);tick();loop();
 }
 function pause(){
-  if(!S.playing)return;{const t=heardNow();if(t>countEnd)S.beat=Math.max(0,beatAt(t))}S.playing=false;S.abpm=null;micRun=null;clearInterval(timer);cancelAnimationFrame(raf);
+  if(!S.playing)return;{const t=heardNow();if(t>countEnd)S.beat=Math.max(0,beatAt(t))}S.playing=false;S.abpm=null;micRun=null;recLog('pausa',{beat:+S.beat.toFixed(3)});clearInterval(timer);cancelAnimationFrame(raf);
   noteBus.disconnect();noteBus=ctx.createGain();noteBus.gain.value=+$('vol').value/100;noteBus.connect(master);
   $('play').textContent='▶ Suona';$('play2').firstChild.nodeValue='▶';keepAwake();draw();
 }
@@ -542,7 +545,7 @@ function ovClose(n){if(OV[OV.length-1]===n)history.back();else CLOSE[n]()}
 addEventListener('popstate',()=>{const n=OV.pop();if(n)CLOSE[n]()});
 CLOSE.setup=()=>{setupMode=false;applyStage()};
 CLOSE.quick=()=>{$('quick').hidden=true};
-CLOSE.goto=()=>{$('goto').hidden=true};
+CLOSE.goto=()=>{$('goto').hidden=true};CLOSE.recs=()=>{$('recs').hidden=true};
 // «Vai a»: dall'inizio o da una lettera (la prima volta che compare)
 function goBeat(b){if(S.playing)pause();S.beat=b;view.line=null;draw();updateTempoUI()}
 $('goto2').onclick=()=>{
@@ -561,6 +564,7 @@ function renderQuick(){
   seg('qc-ins',INSTR.map(x=>[x.n,x.n]),myInstr(),v=>{localStorage.setItem('instr',v);if(SL.cur>=0)openSong(SL.cur);else draw();renderPicker()});
   seg('qc-mic',[['1','Sì'],['0','No']],mic||micPref()?'1':'0',v=>{if((v==='1')!==!!mic)$('micbtn').click();else localStorage.setItem('micpref',v)});
   seg('qc-cur',[['soft','Delicato: battuta evidenziata'],['strong','Evidente: linea che scorre'],['none','Nessuno']],CUR(),v=>{localStorage.setItem('cursor',v);draw()});
+  seg('qc-rec',[['1','Sì'],['0','No']],recPref()?'1':'0',v=>{localStorage.setItem('recpref',v);if(v==='1'){if(mic)recStart();else if(micPref())startMic()}else recStop()});renderRecs();
   seg('qc-met',[['1','Sì'],['0','No']],$('metro').checked?'1':'0',v=>{$('metro').checked=v==='1';localStorage.setItem('metro',v)});
   seg('qc-theme',[['light','☀️ Giorno'],['dark','🌙 Notte']],document.documentElement.dataset.theme,v=>{localStorage.setItem('theme',v);document.documentElement.dataset.theme=v});
   $('qinst').hidden=installed();
@@ -613,7 +617,7 @@ function shiftBeats(db){ // sposta l'app di db battiti (positivo = avanti)
   anchorB+=db;sched=db>0?Math.max(sched,beatAt(ctx.currentTime)):Math.min(sched,beatAt(ctx.currentTime));
 }
 const taps=[];
-function tapAt(t){
+function tapAt(t){recLog('batti',{hn:+t.toFixed(3)});
   if(taps.length&&t-taps[taps.length-1]>1.6)taps.length=0;
   taps.push(t);if(taps.length>8)taps.shift();
   const iv=[];for(let i=1;i<taps.length;i++)iv.push(taps[i]-taps[i-1]);
@@ -664,7 +668,7 @@ async function startMic(){
       if(setupMode)$('meter').firstChild.style.width=Math.min(100,e/hi*1.6)+'%';
     },10);
     const ana=setInterval(()=>analyse(frames),300);
-    mic={st,iv,ana};$('micbtn').classList.add('on');$('mic2').classList.add('on');$('micbtn').textContent='🎤 In ascolto… (tocca per fermare)';
+    mic={st,iv,ana};setTimeout(recStart,0);$('micbtn').classList.add('on');$('mic2').classList.add('on');$('micbtn').textContent='🎤 In ascolto… (tocca per fermare)';
     $('micmsg').textContent='Ascolto la banda…';micLbl('Segue: sì');$('mic2').classList.remove('err');
   }catch(err){micLbl('Mic non va');$('mic2').classList.add('err');$('micmsg').textContent='Microfono non disponibile qui ('+(err.name||'errore')+'). Dentro Claude è bloccato: apri l\'app da natanzot.github.io/spartito-a-tempo.'}
   finally{micBusy=false}
@@ -703,6 +707,7 @@ function analyse(frames){
       sum+=v;n++;if(v>vb){vb=v;pb=ph}}
     if(vb>best){best=vb;bC=vb/((sum/n)||1);bB=bpm;bP=pb}}
   const conf=bC,tb=o.tEnd-bP-.025;
+  recLog('ascolto',{hn:+o.tEnd.toFixed(3),beat:+beatAt(o.tEnd).toFixed(3),f:+S.factor.toFixed(4),conf:+conf.toFixed(2),bpm:+bB.toFixed(1),tbBeat:+beatAt(tb).toFixed(3)});
   if(tb<countEnd+.3)return;
   if(conf>=1.4){
     $('micmsg').textContent=`La banda va a circa ${Math.round(bB)} BPM`;
@@ -725,7 +730,51 @@ function analyse(frames){
   if(Math.max(m,p)>z*1.3){micRun.hc=(micRun.hc||0)*d>=0?(micRun.hc||0)+d:d;if(Math.abs(micRun.hc)>=4){shiftBeats(.5*d);micRun.hc=0}}
   else micRun.hc=0;
 }
-function stopMic(){if(!mic)return;clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
+// ---------- registrazione della prova: audio del microfono + diario di quello che fa l'app ----------
+const recPref=()=>localStorage.getItem('recpref')==='1';
+let rec=null;
+const rdb=()=>new Promise(r=>{try{const q=indexedDB.open('spartito-rec',1);q.onupgradeneeded=()=>{q.result.createObjectStore('chunks',{autoIncrement:true});q.result.createObjectStore('takes',{keyPath:'id'})};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+const rreq=(store,mode,fn)=>rdb().then(d=>new Promise(r=>{if(!d)return r(null);const tx=d.transaction(store,mode),q=fn(tx.objectStore(store));tx.oncomplete=()=>r(q?.result);tx.onerror=()=>r(null)}));
+function recLog(ev,o={}){if(!rec)return;rec.log.push({t:+((performance.now()-rec.p0)/1000).toFixed(3),ev,...o})}
+function recSave(){if(!rec)return;const r=rec;rreq('takes','readwrite',st=>st.put({id:r.id,type:r.type,log:r.log,meta:r.meta,dur:(performance.now()-r.p0)/1000}))}
+function recStart(){
+  if(rec||!mic||!recPref()||!window.MediaRecorder)return;
+  const type=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  let mr;try{mr=new MediaRecorder(mic.st,type?{mimeType:type,audioBitsPerSecond:48000}:{})}catch(e){return}
+  const id=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,19).replace('T',' ').replace(/:/g,'.');let n=0;
+  rec={mr,id,p0:performance.now(),type:mr.mimeType||type||'audio/webm',log:[],meta:{app:'spartito-a-tempo',ua:navigator.userAgent,instr:myInstr(),cursor:CUR(),sr:ctx?.sampleRate,baseLatency:ctx?.baseLatency,outputLatency:ctx?.outputLatency}};
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)rreq('chunks','readwrite',st=>st.add({take:id,i:n++,blob:e.data}))};
+  mr.onstop=()=>{setTimeout(renderRecs,500)};
+  mr.start(5000);$('mic2').classList.add('rec');
+  recLog('inizio',{song:$('sinfo2').textContent,beat:+S.beat.toFixed(3),factor:+S.factor.toFixed(4),playing:S.playing,hn:+heardNow().toFixed(3)});
+  rec.saver=setInterval(recSave,5000);
+}
+function recStop(){if(!rec)return;recLog('fine');recSave();clearInterval(rec.saver);try{rec.mr.stop()}catch(e){}rec=null;$('mic2').classList.remove('rec')}
+async function recFiles(id){
+  const t=await rreq('takes','readonly',st=>st.get(id));if(!t)return null;
+  const all=await rreq('chunks','readonly',st=>st.getAll())||[];
+  const parts=all.filter(c=>c.take===id).sort((a,b)=>a.i-b.i).map(c=>c.blob);
+  const ext=/mp4/.test(t.type)?'m4a':'webm',name='prova '+id;
+  return[new File(parts,name+'.'+ext,{type:t.type.split(';')[0]}),new File([JSON.stringify(t)],name+'.json',{type:'application/json'})];
+}
+async function renderRecs(){
+  const ts=(await rreq('takes','readonly',st=>st.getAll())||[]).sort((a,b)=>a.id<b.id?1:-1);
+  $('qrecs').textContent='📤 Registrazioni ('+ts.length+')';
+  $('rlist').innerHTML=ts.length?ts.map(t=>{const songs=[...new Set(t.log.filter(x=>x.ev==='brano'||x.ev==='inizio').map(x=>x.song||x.name).filter(Boolean))].join(', ');
+    return`<div class="trk"><b>${t.id}<br><small class="hint">${Math.round(t.dur/60)} min · ${songs||''}${rec&&rec.id===t.id?' · in corso':''}</small></b><button data-send="${t.id}">📤 Invia</button><button data-del="${t.id}">🗑</button></div>`}).join(''):'<p class="hint">Nessuna registrazione. Accendi «Registra la prova» in Opzioni: registra mentre «Segui» ascolta.</p>';
+}
+$('rlist').onclick=async e=>{
+  const sd=e.target.dataset.send,dl=e.target.dataset.del;
+  if(sd){if(rec&&rec.id===sd)recStop(),await new Promise(r=>setTimeout(r,800));const f=await recFiles(sd);if(!f)return;
+    try{if(navigator.canShare?.({files:f})){await navigator.share({files:f,title:'Prova '+sd});return}}catch(err){if(err.name==='AbortError')return}
+    for(const x of f){const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download=x.name;document.body.append(a);a.click();a.remove()}}
+  if(dl){if(rec&&rec.id===dl)recStop();await rreq('takes','readwrite',st=>st.delete(dl));
+    await new Promise(r=>rdb().then(d=>{const tx=d.transaction('chunks','readwrite');const c=tx.objectStore('chunks').openCursor();c.onsuccess=()=>{const k=c.result;if(!k)return;if(k.value.take===dl)k.delete();k.continue()};tx.oncomplete=r}));
+    renderRecs()}
+};
+$('qrecs').onclick=()=>{renderRecs();$('recs').hidden=false;ovOpen('recs')};
+$('rclose').onclick=()=>ovClose('recs');
+function stopMic(){if(!mic)return;recStop();clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
 // «Segui» è acceso di default: parte al primo tocco o tasto (il browser vuole un gesto); si spegne a mano e l'app se lo ricorda
 const micPref=()=>localStorage.getItem('micpref')!=='0';
 $('micbtn').onclick=()=>{if(mic){stopMic();localStorage.setItem('micpref','0');micLbl('Segui: no')}else{localStorage.setItem('micpref','1');startMic()}};
@@ -754,7 +803,7 @@ const saveB=()=>{try{localStorage.setItem('binds4',JSON.stringify(binds))}catch(
 const nice=sig=>{if(sig.endsWith('#hold'))return nice(sig.slice(0,-5))+' tenuto';const t=sig[0],v=sig.slice(2);if(t==='s')return 'scorrimento del dito '+({up:'in su',down:'in giù',left:'a sinistra',right:'a destra'}[v]);if(t==='c')return 'tocco sullo schermo';if(sig.startsWith('ms:'))return 'tasto multimediale '+({play:'play',pause:'pausa',next:'brano dopo',prev:'brano prima',avanti:'avanti veloce',indietro:'indietro veloce',stop:'stop'}[sig.slice(3)]||sig.slice(3));if(t==='m')return 'clic del mouse '+v;return t==='w'?'rotella '+({down:'giù',up:'su',left:'sinistra',right:'destra'}[v]):({' ':'Spazio',ArrowDown:'freccia giù',ArrowUp:'freccia su',ArrowLeft:'freccia sinistra',ArrowRight:'freccia destra',PageDown:'pagina giù',PageUp:'pagina su'}[v]||v)};
 function renderKeys(){$('keys').innerHTML=Object.entries(ACT).map(([k,l])=>{const sg=Object.keys(binds).filter(x=>binds[x]===k).map(nice).join(', ')||'nessuno';return `<div class="trk"><b>${l}</b><span class="hint">${sg}</span><button data-learn="${k}">Associa</button></div>`}).join('')}
 $('keys').addEventListener('click',e=>{const k=e.target.dataset.learn;if(!k)return;learn=k;$('keyinfo').textContent=`Premi adesso sul telecomando il gesto per: ${ACT[k]}`});
-function doAct(a,ts){
+function doAct(a,ts){recLog('comando',{a,beat:+S.beat.toFixed(3),playing:S.playing});
   audio();
   if(pk!=null){ // elenco aperto: pressione = scorri, doppia = apri
     if(a==='goback')return choosePick();
@@ -1195,7 +1244,7 @@ function openSong(i){
   if(it.song.vers&&myInstr()==='Trombone 2'&&!S.missing){const j=Math.min(+localStorage.getItem('ver:'+it.id)||0,it.song.vers.length-1),v=it.song.vers[j],k=S.tracks.findIndex(t=>t.name===v.track);
     if(k>=0){S.show=k;renderTracks();draw()}if(j>0)lab+=' · '+v.label}
   renderSL();
-  $("sinfo2").textContent=lab;
+  $("sinfo2").textContent=lab;recLog('brano',{name:lab});
   try{if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:lab,artist:'Spartito a tempo'})}catch(e){}
 }
 // elenco brani a tutto schermo: si apre a fine brano o con la doppia pressione
