@@ -129,6 +129,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="qcount" class="qt tg"><span>Battuta d'attacco</span><small></small></button>
   <button id="qsound" class="qt tg"><span>Note dell'app</span><small></small></button>
   <button id="qrows" class="qt tg"><span>Righe</span><small></small></button>
+  <button id="qcur" class="qt tg"><span>Cursore</span><small></small></button>
   <button id="qfull" class="qt">⛶<small>Schermo intero</small></button>
   <button id="qinst" class="qt">📲<small>Installa come app</small></button>
   <button id="qtest" class="qt">🔍<small>Prova l'anello</small></button>
@@ -550,6 +551,7 @@ function renderQuick(){
   tg('qmetro',$('metro').checked,$('metro').checked?'sì':'no');
   tg('qcount',$('countin').checked,$('countin').checked?'sì':'no');
   const v=+$('vol').value>0;tg('qsound',v,v?'sì':'no');
+  {const c=CUR();tg('qcur',c!=='none',{soft:'delicato',strong:'evidente',none:'nessuno'}[c])}
   tg('qrows',$('rows').value==='2',$('rows').value==='2'?'due':'scorre');
   $('qinst').hidden=installed();
 }
@@ -562,6 +564,7 @@ $('qmetro').onclick=()=>flip('metro');$('qcount').onclick=()=>flip('countin');
 $('countin').checked=localStorage.getItem('countin2')==='1';$('countin').addEventListener('change',()=>localStorage.setItem('countin2',$('countin').checked?'1':'0'));
 let volMem=70;$('qsound').onclick=()=>{const v=$('vol');if(+v.value>0){volMem=+v.value;v.value=0}else v.value=volMem||70;v.dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
 $('qrows').onclick=()=>{$('rows').value=$('rows').value==='2'?'1':'2';$('rows').dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
+$('qcur').onclick=()=>{const o=['soft','strong','none'],c=CUR();localStorage.setItem('cursor',o[(o.indexOf(c)+1)%3]);renderQuick();draw()};
 $('qtest').onclick=()=>$('testbtn').click();
 $('qall').onclick=()=>{$('quick').hidden=true;OV.splice(OV.indexOf('quick'),1);setupMode=true;applyStage();scrollTo(0,0);OV.push('setup')};
 // installazione come app
@@ -926,7 +929,7 @@ function drawLine(L,gp,midY,X,xL,xR,b0,b1,col,lineStart){
   for(const it of L.items){
     if(!inL(it.s))continue;
     const x=headX(it);if(x<xL-gp*3||x>xR+gp*3)continue;
-    const now=vb>=it.s-1e-4&&vb<it.s+it.v;const c=now?red:ink;
+    const now=CUR()==='strong'&&vb>=it.s-1e-4&&vb<it.s+it.v;const c=now?red:ink;
     const base=bv(it.v),dot=DOTTED.has(it.v)&&!isTri(it.v);it._x=x;
     if(it.rest){drawRest(it,x,X(it.s+it.v),base,dot,gp,midY,c);continue}
     const ds=it.heads.map(hh=>hh.diat);
@@ -1001,6 +1004,7 @@ function lines(L,w,gp,z){
   L._lk=key;L._ln=out;return out;
 }
 let view={line:null,until:0},VW={ci:0,n:1,rowH:100,w:100,slots:[]};
+const CUR=()=>localStorage.getItem('cursor')||'soft';
 function drawStaff(){
   const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
@@ -1018,10 +1022,12 @@ function drawStaff(){
       const slot=li%2,midY=slot*rowH+rowH*.52,Y=d=>midY-(d-L.mid)*gp/2;
       const u0=xof(sp,l.b0),u1=xof(sp,l.b1),k=Math.min(1.6,(xR-xL-gp*1.4)/((u1-u0)*gp)),X=b=>xL+gp*1.4+(xof(sp,b)-u0)*gp*k;
       VW.slots.push({y0:slot*rowH,y1:slot*rowH+rowH,b0:l.b0,b1:l.b1,X,gp});
+      if(li===ci&&CUR()==='soft'&&vb>=l.b0){const k=barIndex(Math.max(0,vb)),a=Math.max(l.b0,S.bars[k]),b=Math.min(l.b1,S.bars[k+1]??S.len),xa=X(a)-gp*.9,xb=X(b)-gp*.9;
+        g.globalAlpha=.13;g.fillStyle=col.red;g.fillRect(xa,midY-gp*4.2,xb-xa,gp*8.4);g.globalAlpha=1}
       if(li!==ci)g.globalAlpha=.82;
       drawLine(L,gp,midY,X,xL,xR,l.b0,l.b1,col,true);
       {const k=barIndex(l.b0);drawHeader(L,gp,midY,Y,clefW,bg,col.ink,(k===0||sigChg(k))?S.sig[k]:false)}g.globalAlpha=1;
-      if(li===ci&&vb>=l.b0){const x=X(vb)+gp*.65;g.globalAlpha=.8;g.fillStyle=col.red;g.fillRect(x-1.5,midY-gp*3.5,3,gp*7);g.globalAlpha=1}
+      if(li===ci&&CUR()==='strong'&&vb>=l.b0){const x=X(vb)+gp*.65;g.globalAlpha=.8;g.fillStyle=col.red;g.fillRect(x-1.5,midY-gp*3.5,3,gp*7);g.globalAlpha=1}
     }
     g.fillStyle=css('--line');g.fillRect(0,rowH,w,1);
     if(view.line!=null){const t='Tocca una battuta per ripartire da lì';g.font='700 14px Figtree,system-ui';const tw=g.measureText(t).width;g.fillStyle=col.red;g.globalAlpha=.92;g.fillRect(w-tw-24,rowH-13,tw+20,26);g.globalAlpha=1;g.fillStyle='#fff';g.textBaseline='middle';g.fillText(t,w-tw-14,rowH);g.textBaseline='alphabetic'}
@@ -1030,7 +1036,7 @@ function drawStaff(){
     const u=xof(sp,vb),X=b=>px+(xof(sp,b)-u)*gp;
     drawLine(L,gp,midY,X,0,w,-1e9,1e9,col,false);
     drawHeader(L,gp,midY,Y,clefW,bg,col.ink,sigAt(vb));
-    g.globalAlpha=.8;g.fillStyle=col.red;g.fillRect(px+gp*.65-1.5,midY-gp*3.5,3,gp*7);g.globalAlpha=1;
+    if(CUR()!=='none'){g.globalAlpha=CUR()==='strong'?.8:.2;g.fillStyle=col.red;g.fillRect(px+gp*.65-1.5,midY-gp*3.5,3,gp*7)}g.globalAlpha=1;
   }
   $('pos').textContent='Battuta '+barNo(barIndex(Math.max(0,vb)))+(vb<0?' · attacco':'');
 }
