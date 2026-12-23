@@ -46,6 +46,7 @@ body.nofs #qfull,body.nofs #pfull,body.nofs #full{display:none!important}
 
 #recs{position:fixed;inset:0;z-index:23;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,var(--sar)) 8px max(12px,var(--sal));overflow:auto}#rlist .trk{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#rlist .trk b{flex:1}#mic2.rec{box-shadow:inset 0 0 0 3px var(--red)}.qr{padding:2px 0}
 #goto{position:fixed;inset:0;z-index:22;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,var(--sar)) 8px max(12px,var(--sal))}#goto[hidden],#recs[hidden]{display:none}
+#rlist .trk{flex-wrap:wrap;margin-bottom:6px}#rlist .trk b{flex:1 1 230px}
 #ggrid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:minmax(64px,1fr);gap:8px;min-height:0;overflow:auto}
 #ggrid .qt{font-size:34px}#ggrid .qt.st{font-size:22px}
 #picker{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:10px max(12px,var(--sar)) 10px max(12px,var(--sal))}
@@ -137,7 +138,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
 <div id="qfoot"><button id="qall">⚙ Avanzate</button><button id="qtest">🔍 Prova l'anello</button><button id="qinst">📲 Installa come app</button><button id="qfull">⛶ Schermo intero</button></div>
 <p id="qhint" class="hint" hidden></p>
 </div>
-<div id="recs" hidden><div id="phead"><b>Registrazioni della prova</b><button id="rclose" class="qback">🎺 Torna allo spartito</button></div><div id="rlist"></div><p class="hint" style="margin:6px 0 0">Restano solo sul telefono finché non le invii. Tocca «Invia» e scegli Claude (o WhatsApp, Drive…): arrivano l'audio e un file con quello che faceva l'app.</p></div>
+<div id="recs" hidden><div id="phead"><b>Registrazioni della prova</b><button id="rclose" class="qback">🎺 Torna allo spartito</button></div><div id="rlist"></div><p class="hint" style="margin:6px 0 0">Restano solo sul telefono finché non le invii. Mandami tutti e due: «Audio» e poi «Diario» (quello che faceva l'app), scegliendo Claude, WhatsApp o Drive.</p></div>
 <div id="goto" hidden><div id="phead"><b>Riparti da</b><button id="gclose" class="qback">🎺 Torna allo spartito</button></div><div id="ggrid"></div><p class="hint" style="margin:6px 0 0">Oppure scorri lo spartito col dito e tocca la battuta da cui ripartire.</p></div>
 <div id="pinbox" hidden><div><b>Brani della banda</b><p>Inserisci il PIN (una volta sola su questo telefono)</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p id="pinmsg"></p><button id="pinok">Apri</button> <button id="pinno">Più tardi</button></div></div>
 <div id="picker" hidden><div id="phead"><b>Scegli il brano</b><span id="pf"><button data-f="all" class="on">Tutti</button><button data-f="corteo">Corteo</button></span><button id="pinst" hidden>📲 Installa</button><button id="pfull" aria-label="Schermo intero">⛶</button><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
@@ -755,17 +756,21 @@ async function recFiles(id){
   const all=await rreq('chunks','readonly',st=>st.getAll())||[];
   const parts=all.filter(c=>c.take===id).sort((a,b)=>a.i-b.i).map(c=>c.blob);
   const ext=/mp4/.test(t.type)?'m4a':'webm',name='prova '+id;
-  return[new File(parts,name+'.'+ext,{type:t.type.split(';')[0]}),new File([JSON.stringify(t)],name+'.json',{type:'application/json'})];
+  return[new File(parts,name+'.'+ext,{type:t.type.split(';')[0]}),new File([JSON.stringify(t)],'diario '+id+'.txt',{type:'text/plain'})];
 }
 async function renderRecs(){
   const ts=(await rreq('takes','readonly',st=>st.getAll())||[]).sort((a,b)=>a.id<b.id?1:-1);
   $('qrecs').textContent='📤 Registrazioni ('+ts.length+')';
   $('rlist').innerHTML=ts.length?ts.map(t=>{const songs=[...new Set(t.log.filter(x=>x.ev==='brano'||x.ev==='inizio').map(x=>x.song||x.name).filter(Boolean))].join(', ');
-    return`<div class="trk"><b>${t.id}<br><small class="hint">${Math.round(t.dur/60)} min · ${songs||''}${rec&&rec.id===t.id?' · in corso':''}</small></b><button data-send="${t.id}">📤 Invia</button><button data-del="${t.id}">🗑</button></div>`}).join(''):'<p class="hint">Nessuna registrazione. Accendi «Registra la prova» in Opzioni: registra mentre «Segui» ascolta.</p>';
+    return`<div class="trk"><b>${t.id}<br><small class="hint">${Math.round(t.dur/60)} min · ${songs||''}${rec&&rec.id===t.id?' · in corso':''}</small></b><button data-send="${t.id}">📤 Audio</button><button data-diary="${t.id}">📝 Diario</button><button data-del="${t.id}">🗑</button></div>`}).join(''):'<p class="hint">Nessuna registrazione. Accendi «Registra la prova» in Opzioni: registra mentre «Segui» ascolta.</p>';
 }
 $('rlist').onclick=async e=>{
-  const sd=e.target.dataset.send,dl=e.target.dataset.del;
-  if(sd){if(rec&&rec.id===sd)recStop(),await new Promise(r=>setTimeout(r,800));const f=await recFiles(sd);if(!f)return;
+  const sd=e.target.dataset.send,dl=e.target.dataset.del,dy=e.target.dataset.diary;
+  if(dy){if(rec&&rec.id===dy)recSave();const t=await rreq('takes','readonly',st=>st.get(dy));if(!t)return;const txt=JSON.stringify(t),f=new File([txt],'diario '+dy+'.txt',{type:'text/plain'});
+    try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'Diario '+dy});return}}catch(err){if(err.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(txt);e.target.textContent='✓ Copiato, incollalo in chat';return}catch(err){}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();return}
+  if(sd){if(rec&&rec.id===sd)recStop(),await new Promise(r=>setTimeout(r,800));const f=(await recFiles(sd))?.slice(0,1);if(!f)return;
     try{if(navigator.canShare?.({files:f})){await navigator.share({files:f,title:'Prova '+sd});return}}catch(err){if(err.name==='AbortError')return}
     for(const x of f){const a=document.createElement('a');a.href=URL.createObjectURL(x);a.download=x.name;document.body.append(a);a.click();a.remove()}}
   if(dl){if(rec&&rec.id===dl)recStop();await rreq('takes','readwrite',st=>st.delete(dl));
