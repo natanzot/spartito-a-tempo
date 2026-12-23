@@ -385,7 +385,7 @@ function parseMidi(buf){
 }
 
 function load(song,label){
-  stop();S.marks={};S.barl={};S.bars=null;S.sig=null;S.barNum=null;Object.assign(S,song);S.beat=0;S.factor=1;
+  stop();S._ons=null;S.marks={};S.barl={};S.bars=null;S.sig=null;S.barNum=null;Object.assign(S,song);S.beat=0;S.factor=1;
   if(!S.bars){const bl=barLen(),bs=[];for(let x=0;x<S.len;x+=bl)bs.push(x);S.bars=bs}
   if(!S.sig)S.sig=S.bars.map(()=>S.ts);
   barSet=new Set(S.bars.map(x=>Math.round(x*1e4)));
@@ -458,12 +458,12 @@ function click(t,down){
 
 // ---------- trasporto ----------
 // tempo musicale in battiti (semiminime). anchor: (tempo audio, battito)
-let anchorT=0,anchorB=0,sched=0,timer=null,countEnd=0,raf=0;
+let anchorT=0,anchorB=0,sched=0,timer=null,countEnd=0,raf=0,micRun=null; // micRun: inizio ascolto e velocità all'avvio
 const beatAt=t=>anchorB+(t-anchorT)*bpmNow()/60;
 const timeAt=b=>anchorT+(b-anchorB)*60/bpmNow();
 function reanchor(){const t=ctx.currentTime;anchorB=beatAt(t);anchorT=t}
-function setFactor(f){
-  f=Math.min(2.5,Math.max(.25,f));
+function setFactor(f,fromMic){
+  f=Math.min(2.5,Math.max(.25,f));if(!fromMic&&micRun)micRun.f0=f;
   if(S.playing&&ctx){const t=ctx.currentTime;anchorB=beatAt(t);anchorT=t}
   S.factor=f;updateTempoUI();
 }
@@ -488,11 +488,11 @@ function play(o={}){
   // battuta d'attacco: clic prima dell'inizio
   const t0=ctx.currentTime+.08;
   for(let i=0;i<ci;i++)click(t0+i*bt,i===0); // l'attacco si sente sempre, anche col microfono acceso
-  anchorT=t0+ci*bt}anchorB=S.beat;countEnd=anchorT;sched=S.beat;S.abpm=baseBpm(S.beat);
+  anchorT=t0+ci*bt}anchorB=S.beat;countEnd=anchorT;sched=S.beat;S.abpm=baseBpm(S.beat);micRun={t0:anchorT,f0:S.factor};
   timer=setInterval(tick,25);tick();loop();
 }
 function pause(){
-  if(!S.playing)return;{const t=heardNow();if(t>countEnd)S.beat=Math.max(0,beatAt(t))}S.playing=false;S.abpm=null;clearInterval(timer);cancelAnimationFrame(raf);
+  if(!S.playing)return;{const t=heardNow();if(t>countEnd)S.beat=Math.max(0,beatAt(t))}S.playing=false;S.abpm=null;micRun=null;clearInterval(timer);cancelAnimationFrame(raf);
   noteBus.disconnect();noteBus=ctx.createGain();noteBus.gain.value=+$('vol').value/100;noteBus.connect(master);
   $('play').textContent='▶ Suona';$('play2').firstChild.nodeValue='▶';keepAwake();draw();
 }
@@ -669,26 +669,61 @@ async function startMic(){
   }catch(err){micLbl('Mic non va');$('mic2').classList.add('err');$('micmsg').textContent='Microfono non disponibile qui ('+(err.name||'errore')+'). Dentro Claude è bloccato: apri l\'app da natanzot.github.io/spartito-a-tempo.'}
   finally{micBusy=false}
 }
-function analyse(frames){
-  if(frames.length<300)return;
-  const tEnd=frames[frames.length-1].t,W=6,t0=tEnd-W,N=W*100,arr=new Float32Array(N);
-  for(const fr of frames){const i=Math.floor((fr.t-t0)*100);if(i>=0&&i<N&&fr.f>arr[i])arr[i]=fr.f}
-  const m=new Float32Array(N);let acc=0;for(let i=0;i<N;i++){acc+=arr[i];if(i>=40)acc-=arr[i-40];m[i]=acc/Math.min(i+1,40)}
+// «Segui»: ascolta la banda e tiene l'app sul suo tempo.
+// 1) Si cerca la griglia delle crome (battito + controtempo insieme: nelle guggen il controtempo è forte quanto il battito)
+//    vicino al tempo attuale (±6%), negli ultimi 4 s dopo l'avvio. La correzione è modulo mezzo battito (±¼):
+//    un errore grande e isolato (sincopi, terzine) si ignora finché non si ripete; il tempo cambia solo se l'ascolto è sicuro,
+//    e al massimo del 10% da quello di partenza.
+// 2) Con la partitura si controlla se l'app è finita sul controtempo: se gli attacchi della banda cadono mezzo battito
+//    più in là di quelli scritti per 4 volte di fila, l'app salta di mezzo battito.
+// Messo a punto con una simulazione su 13 mp3 della banda (folla, riverbero, microfono saturo, trombone vicino, tempo che varia).
+function onsetMx(fr,W){
+  const tEnd=fr[fr.length-1].t,t0=tEnd-W,N=W*100,arr=new Float32Array(N);
+  // attacchi compressi: un applauso o un grido isolato non pesa più di un colpo della banda
+  const last=fr.slice(-400).map(x=>x.f).sort((a,b)=>a-b),q75=last[Math.floor(last.length*.75)]+1e-9;
+  for(const x of fr){const i=Math.floor((x.t-t0)*100);if(i>=0&&i<N){const v=Math.log1p(x.f/q75);if(v>arr[i])arr[i]=v}}
+  let acc=0;const m=new Float32Array(N);for(let i=0;i<N;i++){acc+=arr[i];if(i>=40)acc-=arr[i-40];m[i]=acc/Math.min(i+1,40)}
   for(let i=0;i<N;i++)arr[i]=Math.max(0,arr[i]-m[i]);
-  const sc=baseBpm(Math.max(0,S.beat));let best=0,bT=0,bP=0,sum=0,cnt=0;
-  for(let bpm=sc*.85;bpm<=sc*1.15;bpm+=.5){const T=60/bpm;
-    for(let ph=0;ph<T;ph+=.01){let v=0;
-      for(let t=tEnd-ph;t>t0+.02;t-=T){const i=Math.round((t-t0)*100);v+=Math.max(arr[i-1],arr[i],i+1<N?arr[i+1]:0)}
-      sum+=v;cnt++;if(v>best){best=v;bT=T;bP=ph}}}
-  const conf=best/((sum/cnt)||1),bandBpm=60/bT;
-  if(conf<1.4){$('micmsg').textContent='Ascolto… non sento ancora un battito chiaro';return}
-  $('micmsg').textContent=`La banda va a circa ${Math.round(bandBpm)} BPM`;
-  const target=bandBpm/sc;
-  if(!S.playing){if(conf>1.6)setFactor(S.factor+(target-S.factor)*.5);return}
-  setFactor(S.factor+Math.max(-.01,Math.min(.01,target-S.factor)));
-  const tb=tEnd-bP;if(tb<countEnd+.5)return;
-  const b=beatAt(tb),err=b-Math.round(b);
-  if(Math.abs(err)<.2)shiftBeats(-err*.25);
+  const mx=new Float32Array(N);for(let i=0;i<N;i++)mx[i]=Math.max(i?arr[i-1]:0,arr[i],i+1<N?arr[i+1]:0);
+  return {tEnd,t0,N,mx,at:t=>{const p=(t-t0)*100,i=Math.floor(p);if(i<1||i>=N-2)return null;const r=p-i;return mx[i]*(1-r)+mx[i+1]*r}};
+}
+function scoreOnsets(){ // attacchi scritti (tutte le parti suonate), in battiti, con peso
+  if(S._ons)return S._ons;const d=new Map();
+  for(const tr of S.tracks){if(/\(copia\)/.test(tr.name)||tr.play===false)continue;for(const n of tr.notes){const b=Math.round(n.s*96)/96;d.set(b,(d.get(b)||0)+1)}}
+  const bs=[...d.keys()].sort((a,b)=>a-b);return S._ons={bs,w:bs.map(b=>1+Math.log(d.get(b)))};
+}
+function analyse(frames){
+  if(!S.playing||!micRun)return;
+  const fr=frames.filter(x=>x.t>=micRun.t0);
+  if(fr.length<120)return;
+  const o=onsetMx(fr,4),sc=baseBpm(Math.max(0,S.beat)),cur=sc*S.factor;let best=-1,bC=0,bB=0,bP=0;
+  for(let d=-.06;d<=.0601;d+=.005){const bpm=cur*(1+d),T=30/bpm;let sum=0,n=0,vb=-1,pb=0;
+    for(let ph=0;ph<T;ph+=.005){let v=0;
+      for(let t=o.tEnd-ph;t>o.t0+.02;t-=T){const x=o.at(t);if(x!=null)v+=x}
+      sum+=v;n++;if(v>vb){vb=v;pb=ph}}
+    if(vb>best){best=vb;bC=vb/((sum/n)||1);bB=bpm;bP=pb}}
+  const conf=bC,tb=o.tEnd-bP-.025;
+  if(tb<countEnd+.3)return;
+  if(conf>=1.4){
+    $('micmsg').textContent=`La banda va a circa ${Math.round(bB)} BPM`;
+    const b=beatAt(tb);let err=b-Math.round(b*2)/2;
+    if(Math.abs(err)>.15){micRun.big=(micRun.big||0)+1;if(micRun.big<3)err=0}else micRun.big=0;
+    const g=Math.min(1,(conf-1.4)/.6);
+    shiftBeats(-err*.3*g);
+    let f=S.factor-err*.06*g;
+    if(conf>1.8)f+=Math.max(-.008,Math.min(.008,(bB/sc-f)*.3*g));
+    setFactor(Math.min(micRun.f0*1.1,Math.max(micRun.f0*.9,f)),true);
+  }else $('micmsg').textContent='Ascolto… non sento ancora un battito chiaro';
+  // sul battito o sul controtempo? confronto con gli attacchi scritti negli ultimi 6 s
+  if(fr.length<300)return;
+  const h=onsetMx(fr,6),{bs,w}=scoreOnsets(),bEnd=beatAt(h.tEnd),bSt=beatAt(h.t0+.05),bl=60/bpmNow(),sc3=[0,0,0],ws=[0,0,0];
+  let k=0;
+  for(let i=0;i<bs.length;i++){const B=bs[i];if(B<=bSt-.6||B>=bEnd+.6)continue;k++;
+    [-.5,0,.5].forEach((s,j)=>{const x=h.at(h.tEnd-(bEnd-B+s)*bl+.025);if(x!=null){sc3[j]+=x*w[i];ws[j]+=w[i]}})}
+  if(k<6)return;
+  const [m,z,p]=sc3.map((v,j)=>v/(ws[j]||1)),d=p>=m?1:-1;
+  if(Math.max(m,p)>z*1.3){micRun.hc=(micRun.hc||0)*d>=0?(micRun.hc||0)+d:d;if(Math.abs(micRun.hc)>=4){shiftBeats(.5*d);micRun.hc=0}}
+  else micRun.hc=0;
 }
 function stopMic(){if(!mic)return;clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
 // «Segui» è acceso di default: parte al primo tocco o tasto (il browser vuole un gesto); si spegne a mano e l'app se lo ricorda
