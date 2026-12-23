@@ -738,7 +738,7 @@ addEventListener('pointerdown',micAuto,true);addEventListener('keydown',micAuto,
 micLbl(micPref()?'Segui: tocca':'Segui: no');
 
 // telecomando Bluetooth (anello o pedale): ogni gesto arriva come un tasto o un giro di rotella
-const ACT={go:'Avvia (da fermo) · +1 battuta (mentre suona)',goback:'Avvia (da fermo) · −1 battuta (mentre suona) · apre il brano scelto nell\'elenco',gonext:'Elenco brani (da fermo) · +1 battuta (mentre suona) · brano successivo nell\'elenco',prev:'−1 battuta',fast:'Più veloce (tenendo premuto)',slow:'Più lento (tenendo premuto)',pick:'Elenco brani · apri il brano scelto',tap:'Batti / riallinea',play:'Suona / pausa'};
+const ACT={go:'Avvia (da fermo) · +1 battuta (mentre suona)',goback:'Avvia (da fermo) · +1 battuta (mentre suona) · apre il brano scelto nell\'elenco',gonext:'Elenco brani (da fermo) · −1 battuta (mentre suona) · brano successivo nell\'elenco',prev:'−1 battuta',fast:'Più veloce (tenendo premuto)',slow:'Più lento (tenendo premuto)',pick:'Elenco brani · apri il brano scelto',tap:'Batti / riallinea',play:'Suona / pausa'};
 const DEF={'k:ArrowDown':'go','k:PageDown':'go','w:down':'go','k: ':'go','k:Enter':'go',
  'k:ArrowUp':'prev','k:PageUp':'prev','w:up':'prev',
  'k:ArrowDown#hold':'fast','k:PageDown#hold':'fast','w:down#hold':'fast','k: #hold':'fast',
@@ -760,8 +760,8 @@ function doAct(a,ts){
     if(a==='goback')return choosePick();
     if(a==='go'||a==='fast'||a==='gonext')movePick(1);else if(a==='prev'||a==='slow')movePick(-1);else if(a==='pick')choosePick();return}
   if(a==='go'){if(S.playing)jumpBar(1);else{S.beat=$('loop').checked?loopRange()[0]:S.bars[barIndex(Math.max(0,S.beat))];play({at:heardNow(ts)});last&&(last.started=true)}}
-  else if(a==='gonext'){if(S.playing)jumpBar(1);else openPicker()}
-  else if(a==='goback'){if(S.playing)jumpBar(-1);else{S.beat=$('loop').checked?loopRange()[0]:S.bars[barIndex(Math.max(0,S.beat))];play({at:heardNow(ts)});last&&(last.started=true)}}
+  else if(a==='gonext'){if(S.playing)jumpBar(-1);else openPicker()}
+  else if(a==='goback'){if(S.playing)jumpBar(1);else{S.beat=$('loop').checked?loopRange()[0]:S.bars[barIndex(Math.max(0,S.beat))];play({at:heardNow(ts)});last&&(last.started=true)}}
   else if(a==='prev')jumpBar(-1);
   else if(a==='fast')setFactor(S.factor*1.02);
   else if(a==='slow')setFactor(S.factor/1.02);
@@ -770,7 +770,7 @@ function doAct(a,ts){
   else if(a==='play')S.playing?pause():play();
   const b=$('beatdot');b.className='on';setTimeout(()=>b.className='',90);
 }
-const UNDO={goback:l=>{if(pk!=null)return movePick(1);if(l.started){pause();S.beat=S.bars[barIndex(Math.max(0,S.beat))];draw()}else if(S.playing)jumpBar(1)},go:l=>{if(pk!=null)return movePick(-1);if(l.started){pause();S.beat=S.bars[barIndex(Math.max(0,S.beat))];draw()}else if(S.playing)jumpBar(-1)},prev:l=>{if(pk!=null)return movePick(1);jumpBar(1)}};
+const UNDO={goback:l=>{if(pk!=null)return movePick(1);if(l.started){pause();S.beat=S.bars[barIndex(Math.max(0,S.beat))];draw()}else if(S.playing)jumpBar(-1)},go:l=>{if(pk!=null)return movePick(-1);if(l.started){pause();S.beat=S.bars[barIndex(Math.max(0,S.beat))];draw()}else if(S.playing)jumpBar(-1)},prev:l=>{if(pk!=null)return movePick(1);jumpBar(1)}};
 let pend=null,holdT=0;
 function signal(sig,ts,ev,rep){
   const now=performance.now();
