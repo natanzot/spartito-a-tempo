@@ -591,7 +591,7 @@ function heardNow(perf){perf=perf??performance.now();
 const quiet=()=>!!mic&&$('mute').checked;
 function shiftBeats(db){ // sposta l'app di db battiti (positivo = avanti)
   if(!S.playing){S.beat=Math.max(0,Math.min(S.len,S.beat+db));draw();return}
-  anchorB+=db;if(db>0)sched=Math.max(sched,beatAt(ctx.currentTime));
+  anchorB+=db;sched=db>0?Math.max(sched,beatAt(ctx.currentTime)):Math.min(sched,beatAt(ctx.currentTime));
 }
 const taps=[];
 function tapAt(t){
@@ -1050,7 +1050,7 @@ cv.addEventListener('pointermove',e=>{if(!drag)return;
   const pps=Math.max(95,Math.min(150,cv.clientWidth/7));S.beat=Math.max(0,Math.min(S.len,drag.b-(e.clientX-drag.x)/pps));draw()});
 cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
   if(d.l!=null){if(d.m<12&&e.timeStamp-d.t<450&&!binds['c:tap']){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,sl=VW.slots.find(s=>y>=s.y0&&y<s.y1);
-      if(sl){let bi=null;S.bars.forEach((b,i)=>{if(b>=sl.b0-1e-6&&b<sl.b1-1e-6&&sl.X(b)-sl.gp*1.2<=x)bi=i});if(bi==null)bi=barIndex(sl.b0);goBeat(S.bars[bi])}}
+      if(sl){let bi=null;S.bars.forEach((b,i)=>{if(b>=sl.b0-1e-6&&b<sl.b1-1e-6&&sl.X(b)-sl.gp*1.2<=x)bi=i});if(bi==null)bi=barIndex(sl.b0);if(S.playing){view.line=null;shiftBeats(S.bars[bi]-beatAt(heardNow()));draw()}else goBeat(S.bars[bi])}}
     return}
   S.beat=Math.round(S.beat*2)/2;draw();updateTempoUI()});
 for(const id of['slide','loop','from','to','names','view','zoom','rows'])$(id).addEventListener('input',draw);
