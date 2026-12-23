@@ -389,7 +389,7 @@ function parseMidi(buf){
 }
 
 function load(song,label){
-  stop();S._ons=null;S.marks={};S.barl={};S.bars=null;S.sig=null;S.barNum=null;Object.assign(S,song);S.beat=0;S.factor=1;
+  stop();S._ons=null;S.marks={};S.barl={};S.bars=null;S.sig=null;S.barNum=null;Object.assign(S,song);S.beat=0;S.factor=1;userF=1;
   if(!S.bars){const bl=barLen(),bs=[];for(let x=0;x<S.len;x+=bl)bs.push(x);S.bars=bs}
   if(!S.sig)S.sig=S.bars.map(()=>S.ts);
   barSet=new Set(S.bars.map(x=>Math.round(x*1e4)));
@@ -466,8 +466,9 @@ let anchorT=0,anchorB=0,sched=0,timer=null,countEnd=0,raf=0,micRun=null; // micR
 const beatAt=t=>anchorB+(t-anchorT)*bpmNow()/60;
 const timeAt=b=>anchorT+(b-anchorB)*60/bpmNow();
 function reanchor(){const t=ctx.currentTime;anchorB=beatAt(t);anchorT=t}
+let userF=1; // velocità scelta a mano: «Segui» riparte da qui a ogni avvio dall'inizio
 function setFactor(f,fromMic){
-  f=Math.min(2.5,Math.max(.25,f));if(!fromMic&&micRun)micRun.f0=f;if(!fromMic)recLog('velocita',{f:+f.toFixed(4)});
+  f=Math.min(2.5,Math.max(.25,f));if(!fromMic){userF=f;if(micRun)micRun.f0=f}if(!fromMic)recLog('velocita',{f:+f.toFixed(4)});
   if(S.playing&&ctx){const t=ctx.currentTime;anchorB=beatAt(t);anchorT=t}
   S.factor=f;updateTempoUI();
 }
@@ -487,6 +488,7 @@ function play(o={}){
   keepAwake();
   if($('loop').checked){const[a,b]=loopRange();if(S.beat<a||S.beat>=b)S.beat=a}
   if(S.beat>=S.len)S.beat=0;
+  if(mic&&S.beat<1&&S.factor!==userF){S.factor=userF;updateTempoUI()} // il tempo sentito alla fine del brano non vale per la partenza
   if(o.at){anchorT=o.at}else{
   const sg=sigAt(S.beat),u=unitOf(sg),bl=sg[0]*4/sg[1],ci=$('countin').checked?Math.round(bl/u):0,bt=60/bpmNow()*u;
   // battuta d'attacco: clic prima dell'inizio
@@ -678,10 +680,10 @@ async function startMic(){
 // 1) Si cerca la griglia delle crome (battito + controtempo insieme: nelle guggen il controtempo è forte quanto il battito)
 //    vicino al tempo attuale (±6%), negli ultimi 4 s dopo l'avvio. La correzione è modulo mezzo battito (±¼):
 //    un errore grande e isolato (sincopi, terzine) si ignora finché non si ripete; il tempo cambia solo se l'ascolto è sicuro,
-//    e al massimo del 10% da quello di partenza.
+//    tra il 75% e il 115% del tempo scritto (le bande vanno spesso più piano dello spartito).
 // 2) Con la partitura si controlla se l'app è finita sul controtempo: se gli attacchi della banda cadono mezzo battito
 //    più in là di quelli scritti per 4 volte di fila, l'app salta di mezzo battito.
-// Messo a punto con una simulazione su 13 mp3 della banda (folla, riverbero, microfono saturo, trombone vicino, tempo che varia).
+// Messo a punto con una simulazione su 13 mp3 della banda (folla, riverbero, microfono saturo, trombone vicino, tempo che varia) e sulle registrazioni della prova del 23/12.
 function onsetMx(fr,W){
   const tEnd=fr[fr.length-1].t,t0=tEnd-W,N=W*100,arr=new Float32Array(N);
   // attacchi compressi: un applauso o un grido isolato non pesa più di un colpo della banda
@@ -697,6 +699,26 @@ function scoreOnsets(){ // attacchi scritti (tutte le parti suonate), in battiti
   for(const tr of S.tracks){if(/\(copia\)/.test(tr.name)||tr.play===false)continue;for(const n of tr.notes){const b=Math.round(n.s*96)/96;d.set(b,(d.get(b)||0)+1)}}
   const bs=[...d.keys()].sort((a,b)=>a-b);return S._ons={bs,w:bs.map(b=>1+Math.log(d.get(b)))};
 }
+// Tempo largo (aggiunto dopo la prova del 23/12: Bambole a ~145 invece di 165, The Emptiness Machine da 102 a 91):
+// ogni secondo, autocorrelazione degli attacchi degli ultimi 8 s tra 75% e 115% del tempo scritto.
+// Se 5 letture di fila concordano (entro 3%) e sono lontane più del 6% dal tempo dell'app, ci si sposta deciso;
+// poi la correzione fine resta entro ±10% da quel tempo (con la folla non scappa).
+function wideTempo(frames,sc){
+  micRun.nw=(micRun.nw||0)+1;if(micRun.nw%3)return;
+  const fr=frames.filter(x=>x.t>=micRun.t0-4);if(fr.length<400)return;
+  const o=onsetMx(fr,8),N=o.N,mx=o.mx;let mean=0;for(let i=0;i<N;i++)mean+=mx[i];mean/=N;
+  const g=new Float32Array(N);for(let i=0;i<N;i++)g[i]=mx[i]-mean;
+  const L=Math.min(N-1,Math.ceil(12000/(sc*.75))+3),ac=new Float32Array(L+1);for(let l=0;l<=L;l++){let a=0;for(let i=l;i<N;i++)a+=g[i]*g[i-l];ac[l]=a/(N-l)}
+  const A=l=>{const i=Math.floor(l),r=l-i;return i+1<=L?ac[i]*(1-r)+ac[i+1]*r:0};
+  const bp=[],v=[];for(let b=sc*.75;b<=sc*1.15+1e-9;b+=sc*.005){bp.push(b);v.push(A(6000/b)+.5*A(12000/b)+.5*A(3000/b))}
+  let j=0;for(let i=1;i<v.length;i++)if(v[i]>v[j])j=i;
+  const srt=[...v].sort((a,b)=>a-b),med=srt[srt.length>>1],m=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1,peak=(v[j]-med)/sd;
+  const h=micRun.wh=(micRun.wh||[]);h.push(peak>1.8?bp[j]/sc:null);if(h.length>5)h.shift();
+  recLog('tempo',{bpm:+bp[j].toFixed(1),peak:+peak.toFixed(2)});
+  if(h.length<5||h.some(x=>x==null))return;const lo=Math.min(...h),hi=Math.max(...h);if(hi/lo>=1.03)return;
+  const tgt=[...h].sort((a,b)=>a-b)[2],cur=S.factor;
+  if(Math.abs(tgt/cur-1)>.06){setFactor(cur+Math.max(-.06,Math.min(.06,tgt-cur)),true);micRun.wt=tgt}
+}
 function analyse(frames){
   if(!S.playing||!micRun)return;
   const fr=frames.filter(x=>x.t>=micRun.t0);
@@ -710,6 +732,7 @@ function analyse(frames){
   const conf=bC,tb=o.tEnd-bP-.025;
   recLog('ascolto',{hn:+o.tEnd.toFixed(3),beat:+beatAt(o.tEnd).toFixed(3),f:+S.factor.toFixed(4),conf:+conf.toFixed(2),bpm:+bB.toFixed(1),tbBeat:+beatAt(tb).toFixed(3)});
   if(tb<countEnd+.3)return;
+  wideTempo(frames,sc);
   if(conf>=1.4){
     $('micmsg').textContent=`La banda va a circa ${Math.round(bB)} BPM`;
     const b=beatAt(tb);let err=b-Math.round(b*2)/2;
@@ -718,7 +741,7 @@ function analyse(frames){
     shiftBeats(-err*.3*g);
     let f=S.factor-err*.06*g;
     if(conf>1.8)f+=Math.max(-.008,Math.min(.008,(bB/sc-f)*.3*g));
-    setFactor(Math.min(micRun.f0*1.1,Math.max(micRun.f0*.9,f)),true);
+    const c0=micRun.wt||micRun.f0;setFactor(Math.min(1.15,c0*1.1,Math.max(.75,c0*.9,f)),true);
   }else $('micmsg').textContent='Ascolto… non sento ancora un battito chiaro';
   // sul battito o sul controtempo? confronto con gli attacchi scritti negli ultimi 6 s
   if(fr.length<300)return;
