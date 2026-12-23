@@ -35,12 +35,15 @@ canvas{display:block;width:100%;height:min(62vh,520px);touch-action:none}
 #pinbox{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center}#pinbox[hidden]{display:none}#pinin{font-size:32px;width:7em;text-align:center;letter-spacing:.2em;padding:8px}#pinbox button{font-size:20px;padding:10px 22px;margin:6px}
 body.nofs #qfull,body.nofs #pfull,body.nofs #full{display:none!important}
 #quick{position:fixed;inset:0;z-index:22;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));touch-action:manipulation}#quick[hidden]{display:none}
-#qgrid{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;min-height:0}
-.qt{flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:30px;font-weight:800;min-height:0;border-radius:14px;border:1.5px solid var(--line);background:var(--panel);display:flex;text-align:center;padding:4px}
-.qt small{font-size:14px;font-weight:600;color:var(--mute)}.qt.tg span{font-size:17px}.qt.tg small{font-size:20px;font-weight:800;color:var(--ink)}.qt.tg.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.qt.tg.on small{color:var(--bg)}
-#qbpm{background:none}
+#qrows2{flex:1;display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0}
+.qr{display:grid;grid-template-columns:200px 1fr;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+.ql{font-size:18px;font-weight:800;line-height:1.15}.ql small{display:block;font-size:12px;font-weight:600;color:var(--mute)}
+.ql2{font-size:18px;font-weight:800;margin-left:18px}.qc{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.qc button{min-height:42px;font-size:16px;padding:0 14px}.qc button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#qbpm{font-size:20px;min-width:120px;text-align:center}#qbpm small{font-size:12px;color:var(--mute);font-weight:600}
+#qfoot{display:flex;gap:8px;flex-wrap:wrap;padding-top:6px}#qfoot button{min-height:42px;font-size:15px}#quick #phead{padding-bottom:4px}#quick .qback{min-height:44px}
+@media (orientation:portrait){.qr{grid-template-columns:1fr}}
 .qback{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important;font-size:18px;min-height:52px}
-@media (orientation:portrait){#qgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 #goto{position:fixed;inset:0;z-index:22;background:var(--bg);display:flex;flex-direction:column;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}#goto[hidden]{display:none}
 #ggrid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:minmax(64px,1fr);gap:8px;min-height:0;overflow:auto}
 #ggrid .qt{font-size:34px}#ggrid .qt.st{font-size:22px}
@@ -82,6 +85,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within
 #orig{color:var(--mute);font-size:14px}
 input[type=range]{width:100%;accent-color:var(--red);height:44px}
 .step{display:flex;gap:8px}.step button{width:52px;justify-content:center;padding:0;font-size:22px}
+details.adv{border:1.5px solid var(--line);border-radius:14px;padding:4px 14px;margin:8px 0}details.adv summary{font-size:19px;font-weight:800;padding:12px 0;cursor:pointer}details.adv[open]{padding-bottom:12px}.advh{font-size:24px;margin:10px 0 2px}
 h2{font-size:20px;margin:26px 0 6px;line-height:1.2}
 p{margin:6px 0;max-width:70ch}
 .hint{color:var(--mute);font-size:14px}
@@ -122,95 +126,77 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <button id="setup" class="sb" aria-label="Impostazioni">⚙<small>Opzioni</small></button>
 </div></div>
 <div id="quick" hidden><div id="phead"><b>Opzioni</b><button id="qclose" class="qback">🎺 Torna allo spartito</button></div>
-<div id="qgrid">
-  <button id="qslow" class="qt">−<small>più lento</small></button>
-  <div id="qbpm" class="qt">165<small>BPM · 100%</small></div>
-  <button id="qfast" class="qt">+<small>più veloce</small></button>
-  <button id="qmetro" class="qt tg"><span>Metronomo</span><small></small></button>
-  <button id="qcount" class="qt tg"><span>Battuta d'attacco</span><small></small></button>
-  <button id="qsound" class="qt tg"><span>Note dell'app</span><small></small></button>
-  <button id="qrows" class="qt tg"><span>Righe</span><small></small></button>
-  <button id="qins" class="qt tg on"><span>Strumento</span><small></small></button>
-  <button id="qcur" class="qt tg"><span>Cursore</span><small></small></button>
-  <button id="qfull" class="qt">⛶<small>Schermo intero</small></button>
-  <button id="qinst" class="qt">📲<small>Installa come app</small></button>
-  <button id="qtest" class="qt">🔍<small>Prova l'anello</small></button>
-  <button id="qall" class="qt">⚙<small>Tutte le impostazioni</small></button>
-</div></div>
+<div id="qrows2">
+  <div class="qr"><div class="ql">Strumento<small>la parte da leggere, per tutti i brani</small></div><div class="qc" id="qc-ins"></div></div>
+  <div class="qr"><div class="ql">Velocità<small>di questo brano</small></div><div class="qc"><button id="qslow">− più lento</button><b id="qbpm"></b><button id="qfast">+ più veloce</button><button id="qorig">originale</button></div></div>
+  <div class="qr"><div class="ql">Segui la banda<small>il microfono tiene il tempo della banda</small></div><div class="qc"><span id="qc-mic" class="qc"></span><span class="ql2">Metronomo</span><span id="qc-met" class="qc"></span></div></div>
+  <div class="qr"><div class="ql">Cursore<small>come vedi dove è arrivata l'app</small></div><div class="qc" id="qc-cur"></div></div>
+</div>
+<div id="qfoot"><button id="qall">⚙ Avanzate</button><button id="qtest">🔍 Prova l'anello</button><button id="qinst">📲 Installa come app</button><button id="qfull">⛶ Schermo intero</button></div>
+<p id="qhint" class="hint" hidden></p>
+</div>
 <div id="goto" hidden><div id="phead"><b>Riparti da</b><button id="gclose" class="qback">🎺 Torna allo spartito</button></div><div id="ggrid"></div><p class="hint" style="margin:6px 0 0">Oppure scorri lo spartito col dito e tocca la battuta da cui ripartire.</p></div>
 <div id="pinbox" hidden><div><b>Brani della banda</b><p>Inserisci il PIN (una volta sola su questo telefono)</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p id="pinmsg"></p><button id="pinok">Apri</button> <button id="pinno">Più tardi</button></div></div>
 <div id="picker" hidden><div id="phead"><b>Scegli il brano</b><span id="pf"><button data-f="all" class="on">Tutti</button><button data-f="corteo">Corteo</button></span><button id="pinst" hidden>📲 Installa</button><button id="pfull" aria-label="Schermo intero">⛶</button><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
 <div id="tester" hidden><div id="phead"><b>Prova del telecomando</b><button id="tclose">Fine</button></div><pre id="tlog"></pre><p class="hint">Qui i tasti non fanno niente: vedi solo cosa riceve l'app. Se premendo un tasto non compare nulla, quel tasto non arriva al browser (succede con i tasti del volume).</p></div>
 <div id="back"><button id="tostage">🎺 Torna allo spartito</button></div>
 
+<h1 class="advh">Avanzate</h1>
+<p class="hint">Le cose che si cambiano spesso stanno in ⚙ Opzioni. Qui c'è il resto, diviso per argomento: tocca un titolo per aprirlo.</p>
+
+<details class="adv"><summary>🎵 Brani salvati sul telefono</summary>
+<label class="file">📂 Aggiungi brani da file (.mscz, MIDI)<input type="file" id="file" multiple accept=".mid,.midi,.mscz,.mscx,audio/midi,audio/x-midi"></label>
+<div id="setlist" style="display:grid;gap:6px;margin-top:10px"></div>
+<p class="hint">Puoi dare a ogni brano il numero della sequenza e segnare quelli da corteo. Dal PDF l'app non può leggere le note.</p>
+</details>
+
+<details class="adv"><summary>💍 Anello / telecomando Bluetooth</summary>
+<p class="hint">Collega l'anello al telefono via Bluetooth, poi associa a ogni gesto un comando: premi «Associa» e fai il gesto sull'anello.</p>
+<button id="testbtn" style="width:100%;margin:6px 0">🔍 Prova l'anello: vedi cosa arriva</button>
+<div id="keys" style="display:grid;gap:6px"></div>
+<p id="keyinfo" class="hint" style="font-weight:800">Se premendo un tasto non arriva niente, quel tasto non passa al browser.</p>
+<p class="hint"><button id="resetkeys" style="min-height:36px;font-size:14px">Ripristina i comandi iniziali</button></p>
+</details>
+
+<details class="adv"><summary>👀 Lettura dello spartito</summary>
 <div class="bar">
-  <button id="play">▶ Suona</button>
-  <button id="rew">⏮ Inizio</button>
-  <button id="full">⛶ Schermo intero</button>
-  <label class="file">📂 Aggiungi brani<input type="file" id="file" multiple accept=".mid,.midi,.mscz,.mscx,audio/midi,audio/x-midi"></label>
-</div>
-
-<div class="big">
-  <div>
-    <div id="bpm">80<small>BPM</small></div>
-    <div id="orig">Tempo originale 80 · 100%</div>
-    <input type="range" id="tempo" min="30" max="160" value="100" aria-label="Tempo in percentuale">
-  </div>
-  <div class="step"><button id="slower" aria-label="Più lento">−</button><button id="faster" aria-label="Più veloce">+</button></div>
-</div>
-
-<h2>Suona con la banda</h2>
-<div id="follow">
-  <div class="card">
-    <button id="tap">Batti l'attacco</button>
-    <div id="tapinfo" class="hint" style="font-weight:800;font-size:16px;min-height:1.5em"></div>
-    <p class="hint">Da fermo: tocca insieme al conteggio del maestro (1, 2, 3, 4). Al quarto colpo l'app parte da sola sul primo battere della battuta scelta, al tempo che hai battuto. Mentre suona: tocca a tempo per riallinearla.</p>
-  </div>
-  <div class="card">
-    <div class="bar" style="margin-top:0"><button id="barm">− 1 battuta</button><button id="barp">+ 1 battuta</button></div>
-    <div class="bar"><button id="early">App avanti</button><button id="late">App indietro</button></div>
-    <p class="hint">Se ti perdi, salta di una battuta. Se l'app è un po' avanti o indietro rispetto alla banda, ogni tocco la sposta di un quarto di colpo.</p>
-  </div>
-  <div class="card">
-    <button id="micbtn">🎤 Segui la banda dal microfono</button>
-    <div id="meter"><i></i></div>
-    <div id="micmsg">Spento. Tiene il tempo e corregge piano piano velocità e battere.</div>
-    <label class="chk"><input type="checkbox" id="mute" checked> Silenzia l'app mentre ascolto</label>
-  </div>
-</div>
-
-<h2>I tuoi brani</h2>
-<div id="setlist" style="display:grid;gap:6px"></div>
-<p class="hint">I brani restano salvati sul telefono. Puoi dare a ognuno il numero della sequenza (o mettilo davanti al nome del file, es. «3 - Nome del brano») e segnare quelli da corteo. Durante il concerto l'elenco si apre da solo a fine brano, oppure con ☰ o con la doppia pressione dell'anello.</p>
-
-<h2>Telecomando Bluetooth (anello o pedale)</h2>
-<div class="card">
-  <p>Collega il telecomando al telefono via Bluetooth. Ogni gesto (pressione, doppia pressione, a destra o a sinistra) si può associare a un comando. Tenere premuto mette in pausa.</p>
-  <div id="keys" style="display:grid;gap:6px"></div>
-  <p id="keyinfo" class="hint" style="font-weight:800">Fai un gesto col telecomando: qui vedi cosa arriva. Se non arriva niente, il telecomando manda segnali che il browser non passa alla pagina.</p>
-  <button id="testbtn" style="width:100%;margin:6px 0">🔍 Prova il telecomando: vedi cosa arriva</button>
-  <p class="hint">Associa: premi il pulsante e poi fai sul telecomando il gesto che vuoi. <button id="resetkeys" style="min-height:36px;font-size:14px">Ripristina</button></p>
-</div>
-
-<h2>Opzioni</h2>
-<div class="bar">
-  <label class="chk"><input type="checkbox" id="metro" checked> Metronomo</label>
-  <label class="chk"><input type="checkbox" id="countin"> Battuta di attacco</label>
-  <label class="chk"><input type="checkbox" id="slide" checked> Posizioni trombone</label>
+  <label class="chk"><input type="checkbox" id="slide" checked> Posizioni del trombone</label>
   <label class="chk"><input type="checkbox" id="names"> Nomi delle note</label>
-  <label class="chk"><input type="checkbox" id="loop"> Ripeti</label>
-  <label class="chk">da battuta <input type="number" id="from" min="1" value="1"></label>
-  <label class="chk">a <input type="number" id="to" min="1" value="8"></label>
-</div>
-<div class="bar">
   <label class="chk">Righe <select id="rows"><option value="2">Due righe</option><option value="1">Una che scorre</option></select></label>
-  <label class="chk">Zoom <select id="zoom"><option value=".7">Stretto</option><option value="1" selected>Normale</option><option value="1.4">Largo</option></select></label>
+  <label class="chk">Spaziatura <select id="zoom"><option value=".7">Stretta</option><option value="1" selected>Normale</option><option value="1.4">Larga</option></select></label>
   <label class="chk">Vista <select id="view"><option value="staff">Pentagramma</option><option value="roll">Barre</option></select></label>
-  <label class="chk">Suono <select id="voice"><option value="brass">Ottone</option><option value="soft">Morbido</option><option value="beep">Elettronico</option></select></label>
-  <label class="chk">Volume note <input type="range" id="vol" min="0" max="100" value="70" style="width:140px" aria-label="Volume note"></label>
 </div>
+<p class="hint">Parte da vedere solo per questo brano (lo strumento per tutti i brani si sceglie in ⚙ Opzioni):</p>
 <div id="tracks"></div>
-<p class="hint">Carica un file MuseScore (.mscz) o MIDI. Dal PDF l'app non può leggere le note. Trascina lo spartito con il dito per spostarti.</p>
+</details>
+
+<details class="adv"><summary>🔊 Suoni dell'app</summary>
+<div class="bar">
+  <label class="chk"><input type="checkbox" id="countin"> Battuta d'attacco prima di partire</label>
+  <label class="chk">Suono delle note <select id="voice"><option value="brass">Ottone</option><option value="soft">Morbido</option><option value="beep">Elettronico</option></select></label>
+  <label class="chk">Volume note <input type="range" id="vol" min="0" max="100" value="70" style="width:140px" aria-label="Volume note"></label>
+  <label class="chk"><input type="checkbox" id="mute" checked> Silenzia l'app mentre il microfono ascolta</label>
+</div>
+<div id="meter"><i></i></div>
+<div id="micmsg" class="hint">Microfono spento.</div>
+</details>
+
+<details class="adv"><summary>🔁 Prove: ripeti un pezzo</summary>
+<div class="bar">
+  <label class="chk"><input type="checkbox" id="loop"> Ripeti</label>
+  <label class="chk">dalla battuta <input type="number" id="from" min="1" value="1"></label>
+  <label class="chk">alla <input type="number" id="to" min="1" value="8"></label>
+</div>
+</details>
+
+<div hidden id="legacy">
+  <button id="play">▶ Suona</button><button id="rew">⏮ Inizio</button><button id="full">⛶ Schermo intero</button>
+  <div id="bpm">80<small>BPM</small></div><div id="orig"></div><input type="range" id="tempo" min="30" max="160" value="100">
+  <button id="slower">−</button><button id="faster">+</button>
+  <button id="tap">Batti</button><div id="tapinfo"></div>
+  <button id="barm"></button><button id="barp"></button><button id="early"></button><button id="late"></button>
+  <button id="micbtn"></button><input type="checkbox" id="metro" checked>
+</div>
 </main>
 
 <script type="application/json" id="preset">{"title":"Carica un brano","tempos":[{"beat":0,"bpm":100}],"ts":[4,4],"len":4,"bars":[0],"tracks":[]}</script>
@@ -555,28 +541,21 @@ CLOSE.tester=()=>{testing=false;$('tester').hidden=true};
 function openSetup(){setupMode=true;applyStage();scrollTo(0,0);ovOpen('setup')}
 $('tostage').onclick=()=>ovClose('setup');
 // opzioni rapide del palco: poche voci, tasti grandi, niente da scorrere
+function seg(id,opts,cur,fn){$(id).innerHTML=opts.map(([v,l])=>`<button data-v="${v}" class="${v===cur?'on':''}">${l}</button>`).join('');$(id).onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(v!=null){fn(v);renderQuick()}}}
 function renderQuick(){
-  const b=$('sbpm').textContent;$('qbpm').innerHTML=`${parseInt(b)||''}<small>${b.replace(/^\d+\s*/,'')} · ${Math.round(S.factor*100)}%</small>`;
-  const tg=(id,on,txt)=>{$(id).classList.toggle('on',on);$(id).querySelector('small').textContent=txt};
-  tg('qmetro',$('metro').checked,$('metro').checked?'sì':'no');
-  tg('qcount',$('countin').checked,$('countin').checked?'sì':'no');
-  const v=+$('vol').value>0;tg('qsound',v,v?'sì':'no');
-  tg('qins',true,myInstr());
-  {const c=CUR();tg('qcur',c!=='none',{soft:'delicato',strong:'evidente',none:'nessuno'}[c])}
-  tg('qrows',$('rows').value==='2',$('rows').value==='2'?'due':'scorre');
+  const b=$('sbpm').textContent;$('qbpm').innerHTML=`${b}<small><br>${Math.round(S.factor*100)}% dell'originale</small>`;
+  seg('qc-ins',INSTR.map(x=>[x.n,x.n]),myInstr(),v=>{localStorage.setItem('instr',v);if(SL.cur>=0)openSong(SL.cur);else draw();renderPicker()});
+  seg('qc-mic',[['1','Sì'],['0','No']],mic||micPref()?'1':'0',v=>{if((v==='1')!==!!mic)$('micbtn').click();else localStorage.setItem('micpref',v)});
+  seg('qc-cur',[['soft','Delicato: battuta evidenziata'],['strong','Evidente: linea che scorre'],['none','Nessuno']],CUR(),v=>{localStorage.setItem('cursor',v);draw()});
+  seg('qc-met',[['1','Sì'],['0','No']],$('metro').checked?'1':'0',v=>{$('metro').checked=v==='1';localStorage.setItem('metro',v)});
   $('qinst').hidden=installed();
 }
-const flip=id=>{$(id).checked=!$(id).checked;$(id).dispatchEvent(new Event('input',{bubbles:true}));$(id).dispatchEvent(new Event('change',{bubbles:true}));renderQuick()};
-$('setup').onclick=()=>{renderQuick();$('quick').hidden=false;ovOpen('quick')};
+$('metro').checked=localStorage.getItem('metro')!=='0';
+$('setup').onclick=()=>{renderQuick();$('qhint').hidden=true;$('quick').hidden=false;ovOpen('quick')};
 $('qclose').onclick=()=>ovClose('quick');
-$('qslow').onclick=()=>{$('slower').click();renderQuick()};$('qfast').onclick=()=>{$('faster').click();renderQuick()};
-$('qmetro').onclick=()=>flip('metro');$('qcount').onclick=()=>flip('countin');
+$('qslow').onclick=()=>{$('slower').click();renderQuick()};$('qfast').onclick=()=>{$('faster').click();renderQuick()};$('qorig').onclick=()=>{setFactor(1);renderQuick()};
 // battuta d'attacco: spenta di default (Suona parte subito), si ricorda la scelta
 $('countin').checked=localStorage.getItem('countin2')==='1';$('countin').addEventListener('change',()=>localStorage.setItem('countin2',$('countin').checked?'1':'0'));
-let volMem=70;$('qsound').onclick=()=>{const v=$('vol');if(+v.value>0){volMem=+v.value;v.value=0}else v.value=volMem||70;v.dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
-$('qrows').onclick=()=>{$('rows').value=$('rows').value==='2'?'1':'2';$('rows').dispatchEvent(new Event('input',{bubbles:true}));renderQuick()};
-$('qins').onclick=()=>{const k=INSTR.findIndex(x=>x.n===myInstr());localStorage.setItem('instr',INSTR[(k+1)%INSTR.length].n);if(SL.cur>=0)openSong(SL.cur);else draw();renderQuick();renderPicker()};
-$('qcur').onclick=()=>{const o=['soft','strong','none'],c=CUR();localStorage.setItem('cursor',o[(o.indexOf(c)+1)%3]);renderQuick();draw()};
 $('qtest').onclick=()=>$('testbtn').click();
 $('qall').onclick=()=>{$('quick').hidden=true;OV.splice(OV.indexOf('quick'),1);setupMode=true;applyStage();scrollTo(0,0);OV.push('setup')};
 // installazione come app
@@ -586,7 +565,7 @@ addEventListener('appinstalled',()=>{instEv=null;$('pinst').hidden=true;renderQu
 async function doInstall(){if(instEv){instEv.prompt();await instEv.userChoice;instEv=null;$('pinst').hidden=true}else alertInst()}
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const instHint=()=>isIOS?'In Safari: tasto Condividi ⬆︎ → «Aggiungi alla schermata Home»':'Menu ⋮ di Chrome → «Installa app» o «Aggiungi a schermata Home»';
-function alertInst(){$('qinst').querySelector('small').textContent=instHint();$('pinst').textContent=instHint()}
+function alertInst(){$('qhint').textContent=instHint();$('qhint').hidden=false;$('pinst').textContent=instHint()}
 if(isIOS&&!installed())$('pinst').hidden=false;
 $('qinst').onclick=doInstall;$('qfull').onclick=()=>$('full').click();$('pinst').onclick=doInstall;
 $('mic2').onclick=()=>$('micbtn').click();
