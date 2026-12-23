@@ -138,7 +138,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
 <div id="qfoot"><button id="qall">⚙ Avanzate</button><button id="qtest">🔍 Prova l'anello</button><button id="qinst">📲 Installa come app</button><button id="qfull">⛶ Schermo intero</button></div>
 <p id="qhint" class="hint" hidden></p>
 </div>
-<div id="recs" hidden><div id="phead"><b>Registrazioni della prova</b><button id="rclose" class="qback">🎺 Torna allo spartito</button></div><div id="rlist"></div><p class="hint" style="margin:6px 0 0">Restano solo sul telefono finché non le invii. Mandami tutti e due: «Audio» e poi «Diario» (quello che faceva l'app), scegliendo Claude, WhatsApp o Drive.</p></div>
+<div id="recs" hidden><div id="phead"><b>Registrazioni della prova</b><button id="rclose" class="qback">🎺 Torna allo spartito</button></div><button id="rzip" class="qr" style="align-self:flex-start;margin:0 0 8px">📦 Scarica tutto in uno zip</button><div id="rlist"></div><p class="hint" style="margin:6px 0 0">Restano solo sul telefono finché non le invii. Il modo più semplice: «Scarica tutto in uno zip», poi in chat allega lo zip dalla cartella Download. Oppure, per una prova sola: «Audio» e «Diario».</p></div>
 <div id="goto" hidden><div id="phead"><b>Riparti da</b><button id="gclose" class="qback">🎺 Torna allo spartito</button></div><div id="ggrid"></div><p class="hint" style="margin:6px 0 0">Oppure scorri lo spartito col dito e tocca la battuta da cui ripartire.</p></div>
 <div id="pinbox" hidden><div><b>Brani della banda</b><p>Inserisci il PIN (una volta sola su questo telefono)</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><p id="pinmsg"></p><button id="pinok">Apri</button> <button id="pinno">Più tardi</button></div></div>
 <div id="picker" hidden><div id="phead"><b>Scegli il brano</b><span id="pf"><button data-f="all" class="on">Tutti</button><button data-f="corteo">Corteo</button></span><button id="pinst" hidden>📲 Installa</button><button id="pfull" aria-label="Schermo intero">⛶</button><button id="pclose" aria-label="Chiudi">✕</button></div><div id="plist"></div></div>
@@ -779,6 +779,23 @@ $('rlist').onclick=async e=>{
 };
 $('qrecs').onclick=()=>{renderRecs();$('recs').hidden=false;ovOpen('recs')};
 $('rclose').onclick=()=>ovClose('recs');
+// zip senza compressione (l'audio è già compresso): tutte le prove, audio + diario, in Download
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u,c=0){c=~c>>>0;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(~c)>>>0}
+async function makeZip(files){
+  const parts=[],cen=[];let off=0;const enc=new TextEncoder();
+  for(const f of files){const nm=enc.encode(f.name),u=new Uint8Array(await f.arrayBuffer()),crc=crc32(u);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint32(14,crc,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nm.length,true);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint32(16,crc,true);c.setUint32(20,u.length,true);c.setUint32(24,u.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    parts.push(h,nm,u);cen.push(c,nm);off+=30+nm.length+u.length}
+  const cs=cen.reduce((a,x)=>a+x.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e],{type:'application/zip'});
+}
+$('rzip').onclick=async()=>{const b=$('rzip');if(rec)recStop(),await new Promise(r=>setTimeout(r,800));b.textContent='⏳ Preparo lo zip…';
+  try{const ts=await rreq('takes','readonly',st=>st.getAll())||[];const fs=[];for(const t of ts){const f=await recFiles(t.id);if(f)fs.push(...f)}
+    if(!fs.length){b.textContent='Nessuna registrazione';return}
+    const z=await makeZip(fs),name='prove '+new Date().toISOString().slice(0,10)+'.zip',a=document.createElement('a');a.href=URL.createObjectURL(z);a.download=name;document.body.append(a);a.click();a.remove();
+    b.textContent='✓ Scaricato in Download: allegalo in chat'}catch(e){b.textContent='Zip non riuscito: usa Audio e Diario'}};
 function stopMic(){if(!mic)return;recStop();clearInterval(mic.iv);clearInterval(mic.ana);mic.st.getTracks().forEach(t=>t.stop());mic=null;$('micbtn').classList.remove('on');$('mic2').classList.remove('on');$('micbtn').textContent='🎤 Segui la banda dal microfono';$('micmsg').textContent='Spento.';$('meter').firstChild.style.width='0'}
 // «Segui» è acceso di default: parte al primo tocco o tasto (il browser vuole un gesto); si spegne a mano e l'app se lo ricorda
 const micPref=()=>localStorage.getItem('micpref')!=='0';
