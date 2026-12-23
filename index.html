@@ -738,17 +738,18 @@ addEventListener('pointerdown',micAuto,true);addEventListener('keydown',micAuto,
 micLbl(micPref()?'Segui: tocca':'Segui: no');
 
 // telecomando Bluetooth (anello o pedale): ogni gesto arriva come un tasto o un giro di rotella
-const ACT={go:'Avvia (da fermo) · +1 battuta (mentre suona)',goback:'Avvia (da fermo) · −1 battuta (mentre suona)',prev:'−1 battuta',fast:'Più veloce (tenendo premuto)',slow:'Più lento (tenendo premuto)',pick:'Elenco brani · apri il brano scelto',tap:'Batti / riallinea',play:'Suona / pausa'};
+const ACT={go:'Avvia (da fermo) · +1 battuta (mentre suona)',goback:'Avvia (da fermo) · −1 battuta (mentre suona) · apre il brano scelto nell\'elenco',gonext:'Elenco brani (da fermo) · +1 battuta (mentre suona) · brano successivo nell\'elenco',prev:'−1 battuta',fast:'Più veloce (tenendo premuto)',slow:'Più lento (tenendo premuto)',pick:'Elenco brani · apri il brano scelto',tap:'Batti / riallinea',play:'Suona / pausa'};
 const DEF={'k:ArrowDown':'go','k:PageDown':'go','w:down':'go','k: ':'go','k:Enter':'go',
  'k:ArrowUp':'prev','k:PageUp':'prev','w:up':'prev',
  'k:ArrowDown#hold':'fast','k:PageDown#hold':'fast','w:down#hold':'fast','k: #hold':'fast',
  'k:ArrowUp#hold':'slow','k:PageUp#hold':'slow','w:up#hold':'slow',
  's:up':'go','s:down':'prev','s:up#hold':'fast','s:down#hold':'slow','s:left':'pick','s:right':'pick',
- 'k:ArrowRight':'pick','k:ArrowLeft':'pick','w:right':'pick','w:left':'pick','k:MediaTrackNext':'pick','k:MediaTrackPrevious':'pick','k:MediaPlayPause':'go','ms:play':'goback','ms:pause':'goback','ms:next':'go','ms:prev':'prev','ms:avanti':'fast','ms:indietro':'slow'};
+ 'k:ArrowRight':'pick','k:ArrowLeft':'pick','w:right':'pick','w:left':'pick','k:MediaTrackNext':'pick','k:MediaTrackPrevious':'pick','k:MediaPlayPause':'go','ms:play':'goback','ms:pause':'goback','ms:next':'gonext','ms:prev':'prev','ms:avanti':'fast','ms:indietro':'slow'};
 let binds={...DEF},learn=null,lastWheel=0,wheelStart=0,last=null;
 try{const v=JSON.parse(localStorage.getItem('binds4')||'null');if(v){binds=v;
   // play/pausa (orologio, cuffie): da fermo avvia, mentre suona −1 battuta. Aggiorna chi aveva ancora i vecchi predefiniti
-  if(!localStorage.getItem('mig-goback')){for(const k of['ms:play','ms:pause'])if(binds[k]==='go'||binds[k]==null)binds[k]='goback';localStorage.setItem('binds4',JSON.stringify(binds));localStorage.setItem('mig-goback','1')}}}catch(e){}
+  if(!localStorage.getItem('mig-goback')){for(const k of['ms:play','ms:pause'])if(binds[k]==='go'||binds[k]==null)binds[k]='goback';localStorage.setItem('binds4',JSON.stringify(binds));localStorage.setItem('mig-goback','1')}
+  if(!localStorage.getItem('mig-gonext')){if(binds['ms:next']==='go'||binds['ms:next']==null)binds['ms:next']='gonext';localStorage.setItem('binds4',JSON.stringify(binds));localStorage.setItem('mig-gonext','1')}}}catch(e){}
 const saveB=()=>{try{localStorage.setItem('binds4',JSON.stringify(binds))}catch(e){}};
 const nice=sig=>{if(sig.endsWith('#hold'))return nice(sig.slice(0,-5))+' tenuto';const t=sig[0],v=sig.slice(2);if(t==='s')return 'scorrimento del dito '+({up:'in su',down:'in giù',left:'a sinistra',right:'a destra'}[v]);if(t==='c')return 'tocco sullo schermo';if(sig.startsWith('ms:'))return 'tasto multimediale '+({play:'play',pause:'pausa',next:'brano dopo',prev:'brano prima',avanti:'avanti veloce',indietro:'indietro veloce',stop:'stop'}[sig.slice(3)]||sig.slice(3));if(t==='m')return 'clic del mouse '+v;return t==='w'?'rotella '+({down:'giù',up:'su',left:'sinistra',right:'destra'}[v]):({' ':'Spazio',ArrowDown:'freccia giù',ArrowUp:'freccia su',ArrowLeft:'freccia sinistra',ArrowRight:'freccia destra',PageDown:'pagina giù',PageUp:'pagina su'}[v]||v)};
 function renderKeys(){$('keys').innerHTML=Object.entries(ACT).map(([k,l])=>{const sg=Object.keys(binds).filter(x=>binds[x]===k).map(nice).join(', ')||'nessuno';return `<div class="trk"><b>${l}</b><span class="hint">${sg}</span><button data-learn="${k}">Associa</button></div>`}).join('')}
@@ -756,8 +757,10 @@ $('keys').addEventListener('click',e=>{const k=e.target.dataset.learn;if(!k)retu
 function doAct(a,ts){
   audio();
   if(pk!=null){ // elenco aperto: pressione = scorri, doppia = apri
-    if(a==='go'||a==='fast')movePick(1);else if(a==='prev'||a==='slow'||a==='goback')movePick(-1);else if(a==='pick')choosePick();return}
+    if(a==='goback')return choosePick();
+    if(a==='go'||a==='fast'||a==='gonext')movePick(1);else if(a==='prev'||a==='slow')movePick(-1);else if(a==='pick')choosePick();return}
   if(a==='go'){if(S.playing)jumpBar(1);else{S.beat=$('loop').checked?loopRange()[0]:S.bars[barIndex(Math.max(0,S.beat))];play({at:heardNow(ts)});last&&(last.started=true)}}
+  else if(a==='gonext'){if(S.playing)jumpBar(1);else openPicker()}
   else if(a==='goback'){if(S.playing)jumpBar(-1);else{S.beat=$('loop').checked?loopRange()[0]:S.bars[barIndex(Math.max(0,S.beat))];play({at:heardNow(ts)});last&&(last.started=true)}}
   else if(a==='prev')jumpBar(-1);
   else if(a==='fast')setFactor(S.factor*1.02);
@@ -1208,7 +1211,7 @@ function renderPicker(){
   for(const b of document.querySelectorAll('#pf button'))b.classList.toggle('on',b.dataset.f===pf);
   $('plist').children[pk]?.scrollIntoView({block:'nearest'});
 }
-function movePick(d){if(pk==null)return;pk=Math.max(0,Math.min(pickList().length-1,pk+d));renderPicker()}
+function movePick(d){if(pk==null)return;const n=pickList().length;if(!n)return;pk=((pk+d)%n+n)%n;renderPicker()} // in cerchio: con un solo tasto si arriva a tutti
 function choosePick(i){if(i==null){const x=pickList()[pk];if(!x)return;i=x.i}closePicker();openSong(i)}
 function renderSL(){
   const esc=x=>x.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
