@@ -929,7 +929,8 @@ function learnRing(){
     if(cl.length){const all=g.filter(q=>cl.some(c=>Math.hypot((c.x-q.x)*innerWidth,(c.y-q.y)*innerHeight)<40));
       const same=k=>all.every(q=>q[k]===all[0][k]);
       out[o]={pts:cl.map(c=>({x:c.x,y:c.y})),w:same('w')?all[0].w:null,h:same('h')?all[0].h:null,p:same('p')?all[0].p:null,ty:same('ty')?all[0].ty:null};found=true}}
-  tgest.length=0;if(found){ringSig=out;try{localStorage.setItem('ringsig',JSON.stringify(out))}catch(e){}}
+  tgest.length=0;if(found){ringSig=out;try{localStorage.setItem('ringsig',JSON.stringify(out))}catch(e){}
+    if(!binds['c:tap']){binds['c:tap']='pick';saveB();renderKeys()}} // tasto centrale dell'anello (tocco): elenco brani, nell'elenco apre il brano scelto
 }
 function isRing(e){const r=ringSig?.[ORI()];if(!r||e.pointerType==='mouse')return false;
   if(r.ty&&e.pointerType!==r.ty)return false;if(r.w!=null&&Math.round(e.width||0)!==r.w)return false;if(r.h!=null&&Math.round(e.height||0)!==r.h)return false;if(r.p!=null&&+(e.pressure||0).toFixed(2)!==r.p)return false;
@@ -942,7 +943,7 @@ addEventListener('pointerdown',e=>{
   if(ring){e.stopPropagation();e.preventDefault()} // l'anello non tocca lo spartito né i tasti sotto
 },true);
 addEventListener('click',e=>{if(ptr?.ring||lastRingUp&&performance.now()-lastRingUp<500){e.stopPropagation();e.preventDefault()}},true);
-let lastRingUp=0;
+let lastRingUp=0,lastRingTap=-1e9;
 // l'anello non deve far scorrere l'elenco o la pagina (altrimenti il browser si prende il gesto e il comando si perde)
 addEventListener('touchstart',e=>{if(ptr?.ring)e.preventDefault()},{passive:false,capture:true});
 addEventListener('touchmove',e=>{if(ptr?.ring)e.preventDefault()},{passive:false,capture:true});
@@ -959,7 +960,9 @@ addEventListener('pointerup',e=>{if(!ptr||e.pointerId!==ptr.id)return;const p=pt
   if(testing){tgest.push(p.info);tdetail=`  · da ${Math.round(p.x)},${Math.round(p.y)} ${p.info.ty} ${p.info.w}×${p.info.h} pressione ${p.info.p} ${Math.round(e.timeStamp-p.t)} ms${ORI()==='o'?' (orizzontale)':' (verticale)'}`}
   if(!p.ring&&ad>40&&e.target===cv&&$('rows').value==='2'&&!learn&&!testing&&e.timeStamp-p.t>200)return;
   if(ad>40){const sig='s:'+(Math.abs(dy)>Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right'));if(p.ring||Math.abs(dy)>Math.abs(dx)||!(!S.playing&&e.target===cv))signal(sig,p.t)}
-  else if(ad<12&&e.timeStamp-p.t<400){const sg=p.type==='mouse'?'m:sinistro':'c:tap';if(testing||learn||p.ring||(binds[sg]&&!ringSig))signal(sg,p.t)}
+  else if(ad<12&&e.timeStamp-p.t<400){const sg=p.type==='mouse'?'m:sinistro':'c:tap';
+    if(p.ring){if(e.timeStamp-lastRingTap<500)return;lastRingTap=e.timeStamp} // doppio tocco dell'anello = uno solo
+    if(testing||learn||p.ring||(binds[sg]&&!ringSig))signal(sg,p.t)}
   tdetail='';
 },true);
 let tdetail='';
