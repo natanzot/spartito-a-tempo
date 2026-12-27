@@ -133,7 +133,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
   <div class="qr"><div class="ql">Velocità<small>di questo brano</small></div><div class="qc"><button id="qslow">− più lento</button><b id="qbpm"></b><button id="qfast">+ più veloce</button><button id="qorig">originale</button></div></div>
   <div class="qr"><div class="ql">Segui la banda<small>il microfono tiene il tempo della banda</small></div><div class="qc"><span id="qc-mic" class="qc"></span><span class="ql2">Metronomo</span><span id="qc-met" class="qc"></span></div></div>
   <div class="qr"><div class="ql">Registra la prova<small>audio + cosa fa l'app, per mettere a punto Segui</small></div><div class="qc"><span id="qc-rec" class="qc"></span><button id="qrecs">📤 Registrazioni</button></div></div>
-  <div class="qr"><div class="ql">Cursore<small>come vedi dove è arrivata l'app</small></div><div class="qc" id="qc-cur"></div></div>
+  <div class="qr"><div class="ql">Cursore<small>dove è arrivata l'app, e quanti righi vedi</small></div><div class="qc"><span id="qc-cur" class="qc"></span><span class="ql2">Righi</span><span id="qc-rows" class="qc"></span></div></div>
 </div>
 <div id="qfoot"><button id="qall">⚙ Avanzate</button><button id="qtest">🔍 Prova l'anello</button><button id="qinst">📲 Installa come app</button><button id="qfull">⛶ Schermo intero</button></div>
 <p id="qhint" class="hint" hidden></p>
@@ -166,7 +166,7 @@ input[type=number]{font:600 16px Figtree,system-ui,sans-serif;width:5em;min-heig
 <div class="bar">
   <label class="chk"><input type="checkbox" id="slide" checked> Posizioni del trombone</label>
   <label class="chk"><input type="checkbox" id="names"> Nomi delle note</label>
-  <label class="chk">Righe <select id="rows"><option value="2">Due righe</option><option value="1">Una che scorre</option></select></label>
+  <label class="chk">Righe <select id="rows"><option value="2">Due righe</option><option value="3">Tre righe</option><option value="1">Una che scorre</option></select></label>
   <label class="chk">Spaziatura <select id="zoom"><option value=".7">Stretta</option><option value="1" selected>Normale</option><option value="1.4">Larga</option></select></label>
   <label class="chk">Vista <select id="view"><option value="staff">Pentagramma</option><option value="roll">Barre</option></select></label>
 </div>
@@ -519,7 +519,7 @@ function tick(){
     if(looping&&sched>=lb){ // salta all'inizio del giro
       const t=timeAt(lb);anchorT=t;anchorB=la;sched=la;
       if(upto<=lb)break;continue}
-    if(!looping&&sched>=S.len+1){setTimeout(()=>{if(S.playing&&beatAt(heardNow())>=S.len+1){pause();S.beat=0;draw();if(SL.items.length)openPicker()}},300)}
+    if(!looping&&sched>=S.len+endPad()){setTimeout(()=>{if(S.playing&&beatAt(heardNow())>=S.len+endPad()){pause();S.beat=0;draw();if(SL.items.length)openPicker()}},300)}
     break;
   }
 }
@@ -566,7 +566,8 @@ function renderQuick(){
   const b=$('sbpm').textContent;$('qbpm').innerHTML=`${b}<small><br>${Math.round(S.factor*100)}% dell'originale</small>`;
   seg('qc-ins',INSTR.map(x=>[x.n,x.n]),myInstr(),v=>{localStorage.setItem('instr',v);if(SL.cur>=0)openSong(SL.cur);else draw();renderPicker()});
   seg('qc-mic',[['1','Sì'],['0','No']],mic||micPref()?'1':'0',v=>{if((v==='1')!==!!mic)$('micbtn').click();else localStorage.setItem('micpref',v)});
-  seg('qc-cur',[['soft','Delicato: battuta evidenziata'],['strong','Evidente: linea che scorre'],['none','Nessuno']],CUR(),v=>{localStorage.setItem('cursor',v);draw()});
+  seg('qc-cur',[['soft','Delicato'],['strong','Evidente'],['none','Nessuno']],CUR(),v=>{localStorage.setItem('cursor',v);draw()});
+  seg('qc-rows',[['2','2'],['3','3']],$('rows').value==='3'?'3':'2',v=>{$('rows').value=v;localStorage.setItem('righi',v);view.line=null;draw()});
   seg('qc-rec',[['1','Sì'],['0','No']],recPref()?'1':'0',v=>{localStorage.setItem('recpref',v);if(v==='1'){if(mic)recStart();else if(micPref())startMic()}else recStop()});renderRecs();
   seg('qc-met',[['1','Sì'],['0','No']],$('metro').checked?'1':'0',v=>{$('metro').checked=v==='1';localStorage.setItem('metro',v)});
   seg('qc-theme',[['light','☀️ Giorno'],['dark','🌙 Notte']],document.documentElement.dataset.theme,v=>{localStorage.setItem('theme',v);document.documentElement.dataset.theme=v});
@@ -949,7 +950,7 @@ addEventListener('touchstart',e=>{if(ptr?.ring)e.preventDefault()},{passive:fals
 addEventListener('touchmove',e=>{if(ptr?.ring)e.preventDefault()},{passive:false,capture:true});
 addEventListener('pointermove',e=>{if(!ptr||e.pointerId!==ptr.id)return;const dy=e.clientY-ptr.y,dx=e.clientX-ptr.x;
   if(ptr.ring)e.stopPropagation();
-  if(!ptr.ring&&e.target===cv&&$('rows').value==='2'&&!learn&&!testing)return; // il dito sullo spartito lo scorre
+  if(!ptr.ring&&e.target===cv&&NR()>1&&!learn&&!testing)return; // il dito sullo spartito lo scorre
   if((capt()||learn)&&Math.abs(dy)>60&&Math.abs(dy)>Math.abs(dx)*1.5&&e.timeStamp-ptr.t>700){ // scorrimento lungo = tenuto
     if(e.timeStamp-ptr.hold>220){if(!ptr.hold)signal('s:'+(dy<0?'up':'down'),ptr.t);ptr.hold=e.timeStamp;signal('s:'+(dy<0?'up':'down'),e.timeStamp,null,true)}}},true);
 addEventListener('pointerup',e=>{if(!ptr||e.pointerId!==ptr.id)return;const p=ptr;ptr=null;
@@ -958,7 +959,7 @@ addEventListener('pointerup',e=>{if(!ptr||e.pointerId!==ptr.id)return;const p=pt
   if(!(capt()||learn))return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y,ad=Math.max(Math.abs(dx),Math.abs(dy));
   if(testing){tgest.push(p.info);tdetail=`  · da ${Math.round(p.x)},${Math.round(p.y)} ${p.info.ty} ${p.info.w}×${p.info.h} pressione ${p.info.p} ${Math.round(e.timeStamp-p.t)} ms${ORI()==='o'?' (orizzontale)':' (verticale)'}`}
-  if(!p.ring&&ad>40&&e.target===cv&&$('rows').value==='2'&&!learn&&!testing&&e.timeStamp-p.t>200)return;
+  if(!p.ring&&ad>40&&e.target===cv&&NR()>1&&!learn&&!testing&&e.timeStamp-p.t>200)return;
   if(ad>40){const sig='s:'+(Math.abs(dy)>Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right'));if(p.ring||Math.abs(dy)>Math.abs(dx)||!(!S.playing&&e.target===cv))signal(sig,p.t)}
   else if(ad<12&&e.timeStamp-p.t<400){const sg=p.type==='mouse'?'m:sinistro':'c:tap';
     if(p.ring){if(e.timeStamp-lastRingTap<500)return;lastRingTap=e.timeStamp} // doppio tocco dell'anello = uno solo
@@ -1212,6 +1213,9 @@ function lines(L,w,gp,z){
 }
 let view={line:null,until:0},VW={ci:0,n:1,rowH:100,w:100,slots:[]};
 const CUR=()=>localStorage.getItem('cursor')||'soft';
+// a fine brano l'app aspetta 2 battute prima di chiudere (se era avanti, hai ancora le ultime battute davanti)
+const endPad=()=>2*Math.max(1,S.len-(S.bars?.[S.bars.length-1]??S.len-4));
+const NR=()=>+$('rows').value||1;
 function drawStaff(){
   const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;
   if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
@@ -1220,14 +1224,18 @@ function drawStaff(){
   if(!tr){g.fillStyle=css('--mute');g.font='600 17px Figtree,system-ui';g.textAlign='center';g.fillText('Tocca “Aggiungi brani” e scegli i file .mscz o MIDI',w/2,h/2);g.textAlign='left';return}
   const L=layout(tr),col={ink:css('--ink'),mute:css('--mute'),red:'#1a73e8',pos:'#e0221b',brass:css('--brass')},bg=css('--roll');
   const vb=S.vbeat=S.beat,z=+$('zoom').value||1,sp=spacing(L,z);
-  if($('rows').value==='2'){
-    const rowH=h/2,gp=Math.max(7,Math.min(13,rowH/16.5,w/48)),{clefW}=staffGeom(L,gp),ln=lines(L,w,gp,z);
-    let ci=0;for(let i=0;i<ln.length;i++)if(vb>=ln[i].b0-1e-6)ci=i;
+  if(NR()>1){
+    const nr=NR(),rowH=h/nr,gp=Math.max(nr>2?5.5:7,Math.min(13,rowH/16.5,w/48)),{clefW}=staffGeom(L,gp),ln=lines(L,w,gp,z);
+    const lineOf=b=>{let c=0;for(let i=0;i<ln.length;i++)if(b>=ln[i].b0-1e-6)c=i;return c};
+    const ci=lineOf(vb);
     if(view.line!=null&&(view.line>=ln.length||S.playing&&performance.now()>view.until))view.line=null;
-    const vl=view.line??ci;VW={ci,n:ln.length,rowH,w,slots:[]};
+    // cuscinetto: la riga appena finita resta sullo schermo finché l'app non è 2 battute dentro la nuova
+    // (se l'app è un po' avanti, hai ancora davanti quello che stai suonando)
+    const lag=lineOf(S.bars[Math.max(0,barIndex(Math.max(0,vb))-2)]);
+    const vl=view.line??Math.max(lag,ci-nr+1);VW={ci,n:ln.length,rowH,w,slots:[]};
     const xL=clefW,xR=w-gp*1.2;
-    for(const li of[vl,vl+1]){const l=ln[li];if(!l)continue;
-      const slot=li%2,midY=slot*rowH+rowH*.52,Y=d=>midY-(d-L.mid)*gp/2;
+    for(let li=vl;li<vl+nr;li++){const l=ln[li];if(!l)continue;
+      const slot=li%nr,midY=slot*rowH+rowH*.52,Y=d=>midY-(d-L.mid)*gp/2;
       const u0=xof(sp,l.b0),u1=xof(sp,l.b1),k=Math.min(1.6,(xR-xL-gp*1.4)/((u1-u0)*gp)),X=b=>xL+gp*1.4+(xof(sp,b)-u0)*gp*k;
       VW.slots.push({y0:slot*rowH,y1:slot*rowH+rowH,b0:l.b0,b1:l.b1,X,gp});
       if(li===ci&&CUR()==='soft'&&vb>=l.b0){const k=barIndex(Math.max(0,vb)),a=Math.max(l.b0,S.bars[k]),b=Math.min(l.b1,S.bars[k+1]??S.len),xa=X(a)-gp*.9,xb=X(b)-gp*.9;
@@ -1237,7 +1245,7 @@ function drawStaff(){
       {const k=barIndex(l.b0);drawHeader(L,gp,midY,Y,clefW,bg,col.ink,(k===0||sigChg(k))?S.sig[k]:false)}g.globalAlpha=1;
       if(li===ci&&CUR()==='strong'&&vb>=l.b0){const x=X(vb)+gp*.65;g.globalAlpha=.8;g.fillStyle=col.red;g.fillRect(x-1.5,midY-gp*3.5,3,gp*7);g.globalAlpha=1}
     }
-    g.fillStyle=css('--line');g.fillRect(0,rowH,w,1);
+    g.fillStyle=css('--line');for(let r=1;r<nr;r++)g.fillRect(0,rowH*r,w,1);
     if(view.line!=null){const t='Tocca una battuta per ripartire da lì';g.font='700 14px Figtree,system-ui';const tw=g.measureText(t).width;g.fillStyle=col.red;g.globalAlpha=.92;g.fillRect(w-tw-24,rowH-13,tw+20,26);g.globalAlpha=1;g.fillStyle='#fff';g.textBaseline='middle';g.fillText(t,w-tw-14,rowH);g.textBaseline='alphabetic'}
   }else{
     const gp=Math.max(8,Math.min(15,h/17)),midY=h*.4,Y=d=>midY-(d-L.mid)*gp/2,{clefW}=staffGeom(L,gp),px=clefW+gp*4;
@@ -1254,7 +1262,7 @@ new ResizeObserver(draw).observe(cv);
 // trascina per spostarsi
 let drag=null;
 // due righe: il dito scorre la partitura (il punto di esecuzione resta), un tocco su una battuta la sceglie come partenza
-cv.addEventListener('pointerdown',e=>{if($('rows').value==='2'){drag={x:e.clientX,y:e.clientY,t:e.timeStamp,l:view.line??VW.ci,m:0};cv.setPointerCapture(e.pointerId);return}
+cv.addEventListener('pointerdown',e=>{if(NR()>1){drag={x:e.clientX,y:e.clientY,t:e.timeStamp,l:view.line??VW.ci,m:0};cv.setPointerCapture(e.pointerId);return}
   if(S.playing)return;drag={x:e.clientX,b:S.beat};cv.setPointerCapture(e.pointerId)});
 cv.addEventListener('pointermove',e=>{if(!drag)return;
   if(drag.l!=null){const dx=e.clientX-drag.x,dy=e.clientY-drag.y,d=Math.abs(dy)>Math.abs(dx)?dy:dx;drag.m=Math.max(drag.m,Math.abs(dx),Math.abs(dy));
@@ -1265,6 +1273,7 @@ cv.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;
       if(sl){let bi=null;S.bars.forEach((b,i)=>{if(b>=sl.b0-1e-6&&b<sl.b1-1e-6&&sl.X(b)-sl.gp*1.2<=x)bi=i});if(bi==null)bi=barIndex(sl.b0);if(S.playing){view.line=null;shiftBeats(S.bars[bi]-beatAt(heardNow()));draw()}else goBeat(S.bars[bi])}}
     return}
   S.beat=Math.round(S.beat*2)/2;draw();updateTempoUI()});
+{const r=localStorage.getItem('righi');if(['1','2','3'].includes(r))$('rows').value=r;$('rows').addEventListener('change',()=>localStorage.setItem('righi',$('rows').value))}
 for(const id of['slide','loop','from','to','names','view','zoom','rows'])$(id).addEventListener('input',draw);
 
 // ---------- file ----------
