@@ -1213,8 +1213,8 @@ function lines(L,w,gp,z){
 }
 let view={line:null,until:0},VW={ci:0,n:1,rowH:100,w:100,slots:[]};
 const CUR=()=>localStorage.getItem('cursor')||'soft';
-// a fine brano l'app aspetta 2 battute prima di chiudere (se era avanti, hai ancora le ultime battute davanti)
-const endPad=()=>2*Math.max(1,S.len-(S.bars?.[S.bars.length-1]??S.len-4));
+// a fine brano l'app aspetta 3 battute prima di chiudere (se era avanti, hai ancora le ultime battute davanti)
+const endPad=()=>3*Math.max(1,S.len-(S.bars?.[S.bars.length-1]??S.len-4));
 const NR=()=>+$('rows').value||1;
 function drawStaff(){
   const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;
@@ -1225,17 +1225,17 @@ function drawStaff(){
   const L=layout(tr),col={ink:css('--ink'),mute:css('--mute'),red:'#1a73e8',pos:'#e0221b',brass:css('--brass')},bg=css('--roll');
   const vb=S.vbeat=S.beat,z=+$('zoom').value||1,sp=spacing(L,z);
   if(NR()>1){
-    const nr=NR(),rowH=h/nr,gp=Math.max(nr>2?5.5:7,Math.min(13,rowH/16.5,w/48)),{clefW}=staffGeom(L,gp),ln=lines(L,w,gp,z);
+    const nr=NR(),rowH=h/nr,gp=Math.max(nr>2?5.5:7,Math.min(13,rowH/(nr>2?13.2:16.5),w/48)),{clefW}=staffGeom(L,gp),ln=lines(L,w,gp,z);
     const lineOf=b=>{let c=0;for(let i=0;i<ln.length;i++)if(b>=ln[i].b0-1e-6)c=i;return c};
     const ci=lineOf(vb);
     if(view.line!=null&&(view.line>=ln.length||S.playing&&performance.now()>view.until))view.line=null;
-    // cuscinetto: la riga appena finita resta sullo schermo finché l'app non è 2 battute dentro la nuova
+    // cuscinetto: la riga appena finita resta sullo schermo finché l'app non è 3 battute dentro la nuova
     // (se l'app è un po' avanti, hai ancora davanti quello che stai suonando)
-    const lag=lineOf(S.bars[Math.max(0,barIndex(Math.max(0,vb))-2)]);
+    const lag=lineOf(S.bars[Math.max(0,barIndex(Math.max(0,vb))-3)]);
     const vl=view.line??Math.max(lag,ci-nr+1);VW={ci,n:ln.length,rowH,w,slots:[]};
     const xL=clefW,xR=w-gp*1.2;
     for(let li=vl;li<vl+nr;li++){const l=ln[li];if(!l)continue;
-      const slot=li%nr,midY=slot*rowH+rowH*.52,Y=d=>midY-(d-L.mid)*gp/2;
+      const slot=li%nr,midY=slot*rowH+rowH*(nr>2?.5:.52),Y=d=>midY-(d-L.mid)*gp/2;
       const u0=xof(sp,l.b0),u1=xof(sp,l.b1),k=Math.min(1.6,(xR-xL-gp*1.4)/((u1-u0)*gp)),X=b=>xL+gp*1.4+(xof(sp,b)-u0)*gp*k;
       VW.slots.push({y0:slot*rowH,y1:slot*rowH+rowH,b0:l.b0,b1:l.b1,X,gp});
       if(li===ci&&CUR()==='soft'&&vb>=l.b0){const k=barIndex(Math.max(0,vb)),a=Math.max(l.b0,S.bars[k]),b=Math.min(l.b1,S.bars[k+1]??S.len),xa=X(a)-gp*.9,xb=X(b)-gp*.9;
