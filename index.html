@@ -1011,13 +1011,17 @@ addEventListener('pointerup',e=>{if(!ptr||e.pointerId!==ptr.id)return;const p=pt
   if(!(capt()||learn))return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y,ad=Math.max(Math.abs(dx),Math.abs(dy));
   if(testing){tgest.push(p.info);tdetail=`  · da ${Math.round(p.x)},${Math.round(p.y)} ${p.info.ty} ${p.info.w}×${p.info.h} pressione ${p.info.p} ${Math.round(e.timeStamp-p.t)} ms${ORI()==='o'?' (orizzontale)':' (verticale)'}`}
-  if(testing&&p.rl){const d=ad>40?ringDir(dx,dy):'tap',w={up:'avvia / +1 battuta',down:'−1 battuta',right:'avvia / +2 battute',left:'−2 battute',tap:'elenco brani'}[d];logs.unshift(`${new Date().toLocaleTimeString('it')}  anello: ${RING_NAME[d]} → ${w}\n${tdetail}`);logs.length=Math.min(logs.length,12);$('tlog').textContent=logs.join('\n');tdetail='';return}
+  if(testing&&p.rl){const d=ad>40?ringDir(dx,dy):'tap',w={up:'avvia / +1 battuta',down:'−1 battuta',right:'avvia / +2 battute',left:'−2 battute',tap:'elenco brani (mentre suona: doppio tocco)'}[d];logs.unshift(`${new Date().toLocaleTimeString('it')}  anello: ${RING_NAME[d]} → ${w}\n${tdetail}`);logs.length=Math.min(logs.length,12);$('tlog').textContent=logs.join('\n');tdetail='';return}
   if(!p.ring&&ad>40&&e.target===cv&&NR()>1&&!learn&&!testing&&e.timeStamp-p.t>200)return;
   if(p.ring&&ad>40){ringAct(ringDir(dx,dy),p.t);tdetail='';return}
   if(ad>40){const sig='s:'+(testing&&p.rl?ringDir(dx,dy):Math.abs(dy)>Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right'));if(p.ring||Math.abs(dy)>Math.abs(dx)||!(!S.playing&&e.target===cv))signal(sig,p.t)}
   else if(ad<12&&e.timeStamp-p.t<400){const sg=p.type==='mouse'?'m:sinistro':'c:tap';
-    if(p.ring){if(e.timeStamp-lastRingTap<500)return;lastRingTap=e.timeStamp} // doppio tocco dell'anello = uno solo
-    if(p.ring){ringAct('tap',p.t);tdetail='';return}
+    if(p.ring){ // tasto centrale: mentre suona conta solo il doppio tocco (un tocco per sbaglio non ferma il brano);
+      // da fermo e nell'elenco basta un tocco, e il secondo tocco di un doppio non apre subito un brano
+      const gap=e.timeStamp-lastRingTap;lastRingTap=e.timeStamp;
+      if(S.playing){if(gap>40&&gap<700){lastRingTap=-1e9;ringAct('tap',p.t)}else $('keyinfo').textContent='Anello: centro (un tocco: mentre suona serve il doppio)'}
+      else if(gap>=700)ringAct('tap',p.t);
+      tdetail='';return}
     if(testing||learn||(binds[sg]&&!ringSig))signal(sg,p.t)}
   tdetail='';
 },true);
