@@ -868,6 +868,17 @@ const saveB=()=>{try{localStorage.setItem('binds4',JSON.stringify(binds))}catch(
 const nice=sig=>{if(sig.endsWith('#hold'))return nice(sig.slice(0,-5))+' tenuto';const t=sig[0],v=sig.slice(2);if(t==='s')return 'scorrimento del dito '+({up:'in su',down:'in giù',left:'a sinistra',right:'a destra'}[v]);if(t==='c')return 'tocco sullo schermo';if(sig.startsWith('ms:'))return 'tasto multimediale '+({play:'play',pause:'pausa',next:'brano dopo',prev:'brano prima',avanti:'avanti veloce',indietro:'indietro veloce',stop:'stop'}[sig.slice(3)]||sig.slice(3));if(t==='m')return 'clic del mouse '+v;return t==='w'?'rotella '+({down:'giù',up:'su',left:'sinistra',right:'destra'}[v]):({' ':'Spazio',ArrowDown:'freccia giù',ArrowUp:'freccia su',ArrowLeft:'freccia sinistra',ArrowRight:'freccia destra',PageDown:'pagina giù',PageUp:'pagina su'}[v]||v)};
 function renderKeys(){$('keys').innerHTML=Object.entries(ACT).map(([k,l])=>{const sg=Object.keys(binds).filter(x=>binds[x]===k).map(nice).join(', ')||'nessuno';return `<div class="trk"><b>${l}</b><span class="hint">${sg}</span><button data-learn="${k}">Associa</button></div>`}).join('')}
 $('keys').addEventListener('click',e=>{const k=e.target.dataset.learn;if(!k)return;learn=k;$('keyinfo').textContent=`Premi adesso sul telecomando il gesto per: ${ACT[k]}`});
+// anello a 3 tasti, comandi fissi (non dipendono dalle associazioni salvate):
+// basso = avvia / +1 battuta, doppio basso = avvia / +2; alto = −1, doppio alto = −2; centro = elenco brani.
+// Nell'elenco: basso/alto scorrono di uno, i doppi di due, il centro apre il brano.
+const RING_NAME={up:'basso (su)',down:'alto (giù)',right:'doppio basso (destra)',left:'doppio alto (sinistra)',tap:'centro (tocco)'};
+function ringAct(d,ts){recLog('anello',{d});audio();$('keyinfo').textContent='Anello: '+RING_NAME[d];
+  if(pk!=null){if(d==='tap')return choosePick();return movePick({up:1,down:-1,right:2,left:-2}[d])}
+  if(d==='tap')return doAct('pick',ts);
+  if(d==='up')return doAct('go',ts);
+  if(d==='down')return doAct('prev',ts);
+  if(d==='right'){if(S.playing)jumpBar(2);else doAct('go',ts);return}
+  if(d==='left')jumpBar(-2)}
 function doAct(a,ts){recLog('comando',{a,beat:+S.beat.toFixed(3),playing:S.playing});
   audio();
   if(pk!=null){ // elenco aperto: pressione = scorri, doppia = apri
@@ -977,7 +988,7 @@ addEventListener('pointerdown',e=>{
   if(e.target.closest('button,input,select,label,#picker')&&!(capt()&&isRing(e)))return;
   if(e.pointerType==='mouse'&&e.button>0){if(capt()||learn){e.preventDefault();signal('m:'+(e.button===2?'destro':'centrale'),e.timeStamp)}return}
   const ring=capt()&&!testing&&!learn&&(isRing(e)||autoRing(gInfo(e)));
-  ptr={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId,type:e.pointerType,hold:0,ring,info:gInfo(e)};
+  ptr={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId,type:e.pointerType,hold:0,ring,rl:isRing(e),info:gInfo(e)};
   if(ring){e.stopPropagation();e.preventDefault()}
   if(isRing(e)&&(!ringSig||!binds['c:tap'])){if(!ringSig){ringSig={v:1,pen:1};try{localStorage.setItem('ringsig',JSON.stringify(ringSig))}catch(x){}}if(!binds['c:tap']){binds['c:tap']='pick';saveB();renderKeys()}} // anello riconosciuto: il tasto centrale apre l'elenco
   else if((testing||learn)&&isRing(e))e.preventDefault(); // nella prova: niente selezione del testo né «Tocca per cercare» // l'anello non tocca lo spartito né i tasti sotto
@@ -998,11 +1009,14 @@ addEventListener('pointerup',e=>{if(!ptr||e.pointerId!==ptr.id)return;const p=pt
   if(!(capt()||learn))return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y,ad=Math.max(Math.abs(dx),Math.abs(dy));
   if(testing){tgest.push(p.info);tdetail=`  · da ${Math.round(p.x)},${Math.round(p.y)} ${p.info.ty} ${p.info.w}×${p.info.h} pressione ${p.info.p} ${Math.round(e.timeStamp-p.t)} ms${ORI()==='o'?' (orizzontale)':' (verticale)'}`}
+  if(testing&&p.rl){const d=ad>40?ringDir(dx,dy):'tap',w={up:'avvia / +1 battuta',down:'−1 battuta',right:'avvia / +2 battute',left:'−2 battute',tap:'elenco brani'}[d];logs.unshift(`${new Date().toLocaleTimeString('it')}  anello: ${RING_NAME[d]} → ${w}\n${tdetail}`);logs.length=Math.min(logs.length,12);$('tlog').textContent=logs.join('\n');tdetail='';return}
   if(!p.ring&&ad>40&&e.target===cv&&NR()>1&&!learn&&!testing&&e.timeStamp-p.t>200)return;
-  if(ad>40){const sig='s:'+(p.ring||testing&&isRing(e)?ringDir(dx,dy):Math.abs(dy)>Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right'));if(p.ring||Math.abs(dy)>Math.abs(dx)||!(!S.playing&&e.target===cv))signal(sig,p.t)}
+  if(p.ring&&ad>40){ringAct(ringDir(dx,dy),p.t);tdetail='';return}
+  if(ad>40){const sig='s:'+(testing&&p.rl?ringDir(dx,dy):Math.abs(dy)>Math.abs(dx)?(dy<0?'up':'down'):(dx<0?'left':'right'));if(p.ring||Math.abs(dy)>Math.abs(dx)||!(!S.playing&&e.target===cv))signal(sig,p.t)}
   else if(ad<12&&e.timeStamp-p.t<400){const sg=p.type==='mouse'?'m:sinistro':'c:tap';
     if(p.ring){if(e.timeStamp-lastRingTap<500)return;lastRingTap=e.timeStamp} // doppio tocco dell'anello = uno solo
-    if(testing||learn||p.ring||(binds[sg]&&!ringSig))signal(sg,p.t)}
+    if(p.ring){ringAct('tap',p.t);tdetail='';return}
+    if(testing||learn||(binds[sg]&&!ringSig))signal(sg,p.t)}
   tdetail='';
 },true);
 let tdetail='';
