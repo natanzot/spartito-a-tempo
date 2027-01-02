@@ -956,7 +956,9 @@ function learnRing(){
 // senza prova: un "dito" che parte più volte dallo stesso punto con misure identiche (larghezza, altezza, pressione)
 // è l'anello. Un dito vero cambia misure; e se un telefono dà sempre le stesse misure al dito, quelle compaiono
 // in tanti punti diversi dello schermo e non vengono prese per l'anello.
-let ringHist=[];try{ringHist=JSON.parse(localStorage.getItem('ringhist')||'[]')}catch(e){}
+let ringHist=[];try{localStorage.removeItem('ringhist')}catch(e){}
+// v45 poteva scambiare il dito per l'anello (misure sempre uguali su alcuni telefoni): via le firme imparate da sole
+if(ringSig){let ch=0;for(const o of['o','v'])if(ringSig[o]?.auto){delete ringSig[o];ch=1}if(ch)try{localStorage.setItem('ringsig',JSON.stringify(ringSig))}catch(e){}}
 function autoRing(q){
   if(q.ty==='mouse')return false;
   const same=ringHist.filter(r=>r.o===q.o&&r.w===q.w&&r.h===q.h&&r.p===q.p&&r.ty===q.ty);
@@ -980,14 +982,14 @@ function ringDir(dx,dy){const a=((screen.orientation?.angle??window.orientation?
 const penRing=e=>e.pointerType==='pen'&&(e.width||0)<=1&&(e.height||0)<=1&&e.pressure===1;
 function isRing(e){if(e.pointerType==='mouse')return false;if(penRing(e))return true;
   // anelli già imparati: contano le misure del "dito", non il punto di partenza
-  for(const o of['o','v']){const r=ringSig?.[o];if(r&&r.w!=null&&r.h!=null&&r.p!=null&&r.ty&&e.pointerType===r.ty&&Math.round(e.width||0)===r.w&&Math.round(e.height||0)===r.h&&+(e.pressure||0).toFixed(2)===r.p&&(r.w<=1||r.p===1||r.p===0))return true}
-  const r=ringSig?.[ORI()];if(!r)return false;
+  for(const o of['o','v']){const r=ringSig?.[o];if(r&&r.w!=null&&r.h!=null&&r.p!=null&&r.ty&&e.pointerType===r.ty&&Math.round(e.width||0)===r.w&&Math.round(e.height||0)===r.h&&+(e.pressure||0).toFixed(2)===r.p&&r.w<=1&&r.h<=1&&r.ty!=='touch')return true}
+  const r=ringSig?.[ORI()];if(!r||typeof r!=='object'||!Array.isArray(r.pts))return false; // ('v' era anche il numero di versione)
   if(r.ty&&e.pointerType!==r.ty)return false;if(r.w!=null&&Math.round(e.width||0)!==r.w)return false;if(r.h!=null&&Math.round(e.height||0)!==r.h)return false;if(r.p!=null&&+(e.pressure||0).toFixed(2)!==r.p)return false;
   return r.pts.some(c=>Math.hypot(c.x*innerWidth-e.clientX,c.y*innerHeight-e.clientY)<40)}
 addEventListener('pointerdown',e=>{
   if(e.target.closest('button,input,select,label,#picker')&&!(capt()&&isRing(e)))return;
   if(e.pointerType==='mouse'&&e.button>0){if(capt()||learn){e.preventDefault();signal('m:'+(e.button===2?'destro':'centrale'),e.timeStamp)}return}
-  const ring=capt()&&!testing&&!learn&&(isRing(e)||autoRing(gInfo(e)));
+  const ring=capt()&&!testing&&!learn&&isRing(e);
   ptr={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId,type:e.pointerType,hold:0,ring,rl:isRing(e),info:gInfo(e)};
   if(ring){e.stopPropagation();e.preventDefault()}
   if(isRing(e)&&(!ringSig||!binds['c:tap'])){if(!ringSig){ringSig={v:1,pen:1};try{localStorage.setItem('ringsig',JSON.stringify(ringSig))}catch(x){}}if(!binds['c:tap']){binds['c:tap']='pick';saveB();renderKeys()}} // anello riconosciuto: il tasto centrale apre l'elenco
